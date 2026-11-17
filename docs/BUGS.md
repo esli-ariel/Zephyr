@@ -12,9 +12,10 @@ validation en production.
 | B002 | Données perdues au redémarrage | Résolu en V0.7.0 : SQLite et copie de sauvegarde |
 | B003 | Exercice sans lien explicite vers un mot ou une règle | Résolu en V0.7.2 : lien serveur facultatif et maîtrise actualisée après correction |
 | B004 | Résultats LLM peu strictement validés | Résolu en V0.7.2 : schémas stricts et erreur 502 sans progrès enregistré |
-| B005 | Deux avertissements Starlette/httpx/AnyIO dans les tests | Ouvert : migration des dépendances de test à traiter séparément |
+| B005 | Deux avertissements Starlette/httpx/AnyIO dans les tests | Résolu : Starlette 1.10.0, FastAPI 0.163.1 et `httpx2` (test) ; 0 avertissement |
 | B006 | Identifiant de sélection sans authentification | Traité : comptes, sessions et propriété des profils en 0.8.0-alpha.1 |
-| B007 | Verrous locaux au processus | Ouvert : coordination nécessaire avant plusieurs workers |
+| B007 | Verrous locaux au processus | Résolu en option : `MULTI_PROCESS=true` (verrou fichier par apprenant + rechargement SQLite) |
+| B018 | Pas de confirmation d’adresse ni de réinitialisation du mot de passe | Résolu en option : liens e-mail via SMTP (`EMAIL_DELIVERY`), désactivés par défaut |
 
 ## Corrigés en V0.6.9
 
@@ -181,3 +182,10 @@ Les textures et leur générateur ont été retirés à la demande de l’utilis
 ## Dictée et délai automatique — complément 13 novembre 2026
 
 Choix français/anglais dans le chat et compte à rebours de 5 s implémentés/testés, y compris arrêt anticipé et finalisation tardive du navigateur. B008/B016 restent ouverts pour la reconnaissance réelle, les permissions et la boucle acoustique complète. La langue reste sélectionnée manuellement ; aucune détection bilingue automatique. Les mots provisoires ou en erreur nécessitent la relecture.
+
+## Dépendances, multi-workers et e-mails de compte — 17/11/2026
+
+- B005 : mise à jour de Starlette (1.10.0) et FastAPI (0.163.1), `httpx2` ajouté aux dépendances de test. 316 Python et 47 Node réussis, **0 avertissement**.
+- B007 : `MULTI_PROCESS=true` ajoute un verrou `flock` par apprenant (`data/locks/`) et recharge l’état depuis SQLite sous verrou. Vérifié avec `uvicorn --workers 2` : 40 écritures concurrentes sur 16 connexions, toutes conservées. Limites : même disque local, POSIX uniquement, attente maximale de 30 s (`503`). Désactivé par défaut.
+- B018 : confirmation d’adresse (facultative ou obligatoire) et mot de passe oublié par lien à usage unique. Voir [ACCOUNTS.md](ACCOUNTS.md). **Non validé** : envoi réel via un fournisseur SMTP et rendu des e-mails dans de vrais clients ; l’interface (formulaires oubli, réinitialisation, confirmation) n’a pas été inspectée dans un navigateur, seulement vérifiée par `node --check` et l’API de bout en bout.
+- Reste ouvert : sessions et verrous de mot de passe par processus, pas de CAPTCHA ni alerte e-mail lors d’un changement de mot de passe.

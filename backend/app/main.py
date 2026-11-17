@@ -1,7 +1,7 @@
 import logging
 import asyncio
 from pathlib import Path
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -17,7 +17,9 @@ from app.config import settings
 from app.agent.zephyr import ZephyrAgent
 from app.learning.adaptive_assessment import AdaptiveAssessment
 from app.persistence import StateStore, capture_state, restore_state
+from app.process_lock import LockTimeout, ProcessLocks
 from app.sessions import LearnerSessions, LearnerSession
+from app import mailer
 from app.auth import AuthStore, COOKIE_NAME
 from app.auth_routes import router as auth_router
 from app.learning.llm_schemas import Level, Skill
@@ -25,16 +27,27 @@ from app.learning.daily_session import daily_summary
 from app.learning.plan_execution import ActivityConflict, start_activity, answer_activity, finish_reading, plan_item, public_activity
 
 logger = logging.getLogger(__name__)
+PUBLIC_AUTH_PATHS = {
+    '/api/auth/register', '/api/auth/login', '/api/auth/session', '/api/auth/logout', '/api/auth/options',
+    '/api/auth/verify-email', '/api/auth/resend-verification', '/api/auth/forgot-password', '/api/auth/reset-password',
+}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    mailer.validate_settings()
     if settings.auth_enabled and not settings.persistence_enabled:
         raise RuntimeError('Les comptes nécessitent PERSISTENCE_ENABLED=true.')
     if settings.app_env == 'production' and (not settings.auth_enabled or not settings.auth_cookie_secure):
         raise RuntimeError('La production nécessite authentification et cookies HTTPS sécurisés.')
     store = StateStore(settings.database_path) if settings.persistence_enabled else None
+    if settings.multi_process and store is None:
+        raise RuntimeError('MULTI_PROCESS=true nécessite PERSISTENCE_ENABLED=true.')
     app.state.store = store
+    app.state.process_locks = (
+        ProcessLocks(Path(settings.database_path).expanduser().parent / 'locks')
+        if settings.multi_process else None
+    )
     app.state.learners = LearnerSessions(store)
     app.state.auth = AuthStore(settings.database_path) if settings.auth_enabled else None
     app.state.password_workers = asyncio.Semaphore(2)
@@ -80,12 +93,12 @@ async def persist_learning_state(request: Request, call_next):
             expected = f'{request.url.scheme}://{request.url.netloc}'
             if request.headers.get('X-Zephyr-Request') != '1' or (origin and origin != expected):
                 return JSONResponse(status_code=403, content={'detail': 'Requête non autorisée.'})
-        if request.url.path in {'/api/auth/register', '/api/auth/login', '/api/auth/session', '/api/auth/logout'}:
+        if request.url.path in PUBLIC_AUTH_PATHS:
             response = await call_next(request)
             response.headers['Cache-Control'] = 'no-store'
             return response
         try:
-            account = request.app.state.auth.authenticate(request.cookies.get(COOKIE_NAME))
+            account = request.app.state.auth.authenticate(request.cookies.get(COOKIE_NAME), settings.email_verification_required)
         except Exception:
             logger.exception('Compte indisponible')
             return JSONResponse(status_code=503, content={'detail': 'Compte indisponible.'})
@@ -120,28 +133,47 @@ async def persist_learning_state(request: Request, call_next):
     request.state.learner_session = session
     # Les requêtes d'un même apprenant sont sérialisées, les autres restent indépendantes.
     async with session.lock:
-        before = capture_state(session.agent, session.assessment)
+        locks = request.app.state.process_locks
         try:
-            response = await call_next(request)
-            if response.status_code >= 400:
-                restore_state(before, session.agent, session.assessment)
-                return response
-            after = capture_state(session.agent, session.assessment)
-            if after != before and registry.store is not None:
-                try:
-                    registry.store.save(after, learner_id)
-                except Exception:
-                    logger.exception("Échec de sauvegarde de l'apprenant")
-                    restore_state(before, session.agent, session.assessment)
-                    return JSONResponse(status_code=503, content={
-                        "detail": "Sauvegarde indisponible. Veuillez réessayer.",
-                    })
-            response.headers["Cache-Control"] = "no-store"
-            response.headers["X-Learner-ID"] = learner_id
-            return response
-        except BaseException:
+            async with (locks.hold(learner_id) if locks else nullcontext()):
+                if locks:
+                    # Un autre worker a pu modifier l'état : repartir de la base.
+                    try:
+                        latest = registry.store.load(learner_id)
+                    except Exception:
+                        logger.exception("Échec de rechargement de l'apprenant")
+                        return JSONResponse(status_code=503, content={"detail": "Données indisponibles."})
+                    if latest is not None:
+                        restore_state(latest, session.agent, session.assessment)
+                return await run_isolated(request, call_next, session, registry, learner_id)
+        except LockTimeout:
+            logger.error("Verrou occupé pour l'apprenant")
+            return JSONResponse(status_code=503, content={"detail": "Apprenant occupé. Veuillez réessayer."})
+
+
+async def run_isolated(request, call_next, session, registry, learner_id):
+    before = capture_state(session.agent, session.assessment)
+    try:
+        response = await call_next(request)
+        if response.status_code >= 400:
             restore_state(before, session.agent, session.assessment)
-            raise
+            return response
+        after = capture_state(session.agent, session.assessment)
+        if after != before and registry.store is not None:
+            try:
+                registry.store.save(after, learner_id)
+            except Exception:
+                logger.exception("Échec de sauvegarde de l'apprenant")
+                restore_state(before, session.agent, session.assessment)
+                return JSONResponse(status_code=503, content={
+                    "detail": "Sauvegarde indisponible. Veuillez réessayer.",
+                })
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Learner-ID"] = learner_id
+        return response
+    except BaseException:
+        restore_state(before, session.agent, session.assessment)
+        raise
 
 
 async def get_agent(

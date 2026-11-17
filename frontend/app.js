@@ -221,6 +221,7 @@
   profilePage=window.ZephyrProfilePage({request,isReady:()=>ready,getAccount:()=>currentAccount,onProfile:applyProfile,onAccount:()=>{suspendVoice();accountUI.show();},onLearning:section=>learningUI.open(section),onViewChange:visible=>{profileVisible=visible;if(visible){suspendVoice();learningUI.close();}controls();}});
   controls();
   async function initialize(){
+    accountUI.handleLink();
     try{
       await request('/health',{},false);
       const session=await request('/api/auth/session',{},false);
@@ -234,7 +235,7 @@
       }
       const memory=await request('/api/chat/memory');if(memory.messages?.length){ui.messages.replaceChildren();memory.messages.forEach(m=>append(m.role,m.content));}
       ready=true;$('connection').textContent='Zéphyr connecté';controls();refreshDaily();profilePage.refreshIfOpen();
-    }catch(error){if(error.status===401){$('connection').textContent='Connexion requise';notice('Connectez-vous ou créez un compte pour retrouver votre apprentissage.');accountUI.show('login');return;}$('connection').textContent='API indisponible';$('connection-dot').classList.add('off');notice('Connexion impossible : '+error.message+' Rechargez la page pour réessayer. Vous pouvez essayer la voix et le micro.',true);}
+    }catch(error){if(error.status===401){$('connection').textContent='Connexion requise';notice('Connectez-vous ou créez un compte pour retrouver votre apprentissage.');if(!accountUI.linkActive())accountUI.show('login');return;}$('connection').textContent='API indisponible';$('connection-dot').classList.add('off');notice('Connexion impossible : '+error.message+' Rechargez la page pour réessayer. Vous pouvez essayer la voix et le micro.',true);}
   }
   initialize();
   // The microphone drives the field with RMS amplitude. Browser speech synthesis

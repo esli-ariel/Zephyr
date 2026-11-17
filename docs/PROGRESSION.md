@@ -12,7 +12,7 @@
 | Microphone | Analyse du volume par Web Audio ; validation avec une voix réelle restante |
 | Dictée | Choix français/anglais visible, mots provisoires, validation après 5 s annulable ; parole réelle restante |
 | Lecture vocale | Langue, voix, débit, tonalité et volume réglables ; exemple déclenché |
-| Tests actuels | Transcription : 47 Node et 3 Python interface réussis ; baseline complète 0.8.9 : 293 Python ; 2 avertissements existants |
+| Tests actuels | 316 Python et 47 Node réussis, 0 avertissement (17/11/2026 : e-mails de compte, multi-workers, dépendances à jour) |
 | Validation manuelle | Chat OpenRouter réel, lecture vocale déclenchée, reprise des messages et responsive |
 | Comptes et droits | Inscription/connexion/déconnexion, cookies, sessions révocables et propriété des profils |
 | Vocal continu | Contrôleur et bouton ajoutés ; boucle réelle à essayer après inscription |

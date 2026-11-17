@@ -61,7 +61,7 @@ les opérations sont sérialisées par apprenant, dans un seul processus API.
 
 Les anciens profils locaux sont conservés sans attribution automatique. Une commande
 locale permet de les rattacher après inscription. Les comptes sont propres à cette
-installation ; confirmation et réinitialisation par e-mail ne sont pas encore proposées.
+installation ; confirmation d’adresse et réinitialisation par e-mail sont disponibles si un serveur SMTP est configuré (désactivées par défaut).
 Voir [comptes, API et récupération des anciens profils](docs/ACCOUNTS.md).
 
 ## Parcours pédagogique
@@ -194,10 +194,14 @@ nécessite la V0.7.1 ou une version ultérieure.
 
 ## Limites actuelles
 
-Le prototype gère plusieurs apprenants dans **un seul processus API**
-(`--workers 1`, valeur par défaut). Ses sessions et verrous restent en mémoire :
-plusieurs processus pourraient écraser leurs sauvegardes respectives pour un même
-apprenant. Il dispose maintenant de comptes locaux et de contrôles de propriété des profils. Une première interface de conversation est disponible sur `/ui/`.
+Par défaut, le prototype gère plusieurs apprenants dans **un seul processus API**
+(`--workers 1`). Pour lancer plusieurs workers (`uvicorn --workers N`), définir
+`MULTI_PROCESS=true` (persistance obligatoire, macOS/Linux) : chaque requête prend un verrou
+fichier par apprenant (`backend/data/locks/`, libéré même si un worker plante) et repart de
+l’état SQLite à jour, sans écraser les écritures des autres workers. Une requête qui attend
+plus de 30 s répond `503`. Les sessions restent en base ; les verrous de mot de passe et la
+limitation des tentatives s’appliquent par processus et via SQLite. Les workers doivent
+partager le même disque (pas de réseau de fichiers) ; sinon un seul processus. Il dispose maintenant de comptes locaux et de contrôles de propriété des profils. Une première interface de conversation est disponible sur `/ui/`.
 Les corrections enrichissent les difficultés du profil et la maîtrise des notions
 explicitement liées. La qualité pédagogique du contenu généré n’a pas été validée
 par des appels réels pendant les tests de cette version.
@@ -289,7 +293,7 @@ navigateur. La boucle avec une voix réelle reste à essayer avec l’utilisateu
 Validation de cette version : **274 tests Python et 7 tests Node réussis**, deux
 avertissements Python connus. L’authentification, l’isolement des comptes et le
 contrôleur de boucle vocale sont testés. Aucun compte personnel n’est créé par l’agent.
-La récupération par e-mail reste à réaliser. Les écrans plan/exercices et les révisions sont désormais disponibles (voir la mise à jour ci-dessous).
+La récupération par e-mail est disponible depuis le 17 novembre (SMTP à configurer). Les écrans plan/exercices et les révisions sont désormais disponibles (voir la mise à jour ci-dessous).
 
 L’écran de compte propose maintenant une présentation en deux panneaux sur
 ordinateur, un formulaire compact sur mobile et des onglets Connexion/Inscription.

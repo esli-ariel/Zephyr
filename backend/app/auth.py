@@ -58,9 +58,20 @@ class AuthStore:
                     token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES accounts(user_id),
                     expires_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS email_tokens (
+                    token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES accounts(user_id),
+                    purpose TEXT NOT NULL, expires_at REAL NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS auth_attempts (bucket TEXT NOT NULL, attempted_at REAL NOT NULL);
                 CREATE INDEX IF NOT EXISTS auth_attempt_bucket ON auth_attempts(bucket, attempted_at);
             ''')
+            columns = [row[1] for row in connection.execute('PRAGMA table_info(accounts)')]
+            if 'email_verified_at' not in columns:
+                # Les comptes existants restent non vérifiés : l'adresse n'a jamais été confirmée.
+                try:
+                    connection.execute('ALTER TABLE accounts ADD COLUMN email_verified_at REAL')
+                except sqlite3.OperationalError:  # un autre worker vient de la créer
+                    pass
         self.dummy_password = hash_password(secrets.token_urlsafe(32))
 
     def connect(self):
@@ -74,17 +85,18 @@ class AuthStore:
             row = connection.execute('SELECT * FROM accounts WHERE email=?', (email,)).fetchone()
         return dict(row) if row else None
 
-    def create_account(self, email, password_hash, name, learner_id, snapshot):
+    def create_account(self, email, password_hash, name, learner_id, snapshot, open_session=True):
         user_id, token = str(uuid4()), secrets.token_urlsafe(32)
         with closing(self.connect()) as connection, connection:
             connection.execute('BEGIN IMMEDIATE')
             connection.execute('INSERT INTO learner_states VALUES (?, ?)',
                                (learner_id, snapshot.model_dump_json()))
-            connection.execute('INSERT INTO accounts VALUES (?, ?, ?, ?, ?)',
-                               (user_id, email, password_hash, name, learner_id))
+            connection.execute('INSERT INTO accounts(user_id, email, password_hash, name, learner_id) '
+                               'VALUES (?, ?, ?, ?, ?)', (user_id, email, password_hash, name, learner_id))
             connection.execute('INSERT INTO learner_owners VALUES (?, ?)', (learner_id, user_id))
-            self._insert_session(connection, user_id, token)
-        return token
+            if open_session:
+                self._insert_session(connection, user_id, token)
+        return (token if open_session else None), user_id
 
     def _insert_session(self, connection, user_id, token):
         connection.execute('DELETE FROM auth_sessions WHERE expires_at <= ?', (time.time(),))
@@ -99,14 +111,59 @@ class AuthStore:
             self._insert_session(connection, user_id, token)
         return token
 
-    def authenticate(self, token: str | None):
+    def authenticate(self, token: str | None, require_verified: bool = False):
         if not token or len(token) > 256:
             return None
         with closing(self.connect()) as connection:
-            row = connection.execute('''SELECT a.user_id, a.email, a.name, a.learner_id
+            row = connection.execute('''SELECT a.user_id, a.email, a.name, a.learner_id, a.email_verified_at
                 FROM auth_sessions s JOIN accounts a ON a.user_id=s.user_id
                 WHERE s.token_hash=? AND s.expires_at>?''', (token_hash(token), time.time())).fetchone()
+        if row and require_verified and row['email_verified_at'] is None:
+            return None  # session ouverte avant l'exigence de confirmation
         return dict(row) if row else None
+
+    def issue_email_token(self, user_id: str, purpose: str, ttl: int) -> str:
+        token = secrets.token_urlsafe(32)
+        with closing(self.connect()) as connection, connection:
+            connection.execute('BEGIN IMMEDIATE')
+            now = time.time()
+            # Un seul lien actif par usage : un nouvel envoi invalide le précédent.
+            connection.execute('DELETE FROM email_tokens WHERE expires_at <= ? OR (user_id=? AND purpose=?)',
+                               (now, user_id, purpose))
+            connection.execute('INSERT INTO email_tokens VALUES (?, ?, ?, ?)',
+                               (token_hash(token), user_id, purpose, now + ttl))
+        return token
+
+    def verify_email(self, token: str) -> bool:
+        if not token or len(token) > 256:
+            return False
+        with closing(self.connect()) as connection, connection:
+            connection.execute('BEGIN IMMEDIATE')
+            row = connection.execute('SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose=? AND expires_at>?',
+                                     (token_hash(token), 'verify-email', time.time())).fetchone()
+            if not row:
+                return False
+            connection.execute('DELETE FROM email_tokens WHERE token_hash=?', (token_hash(token),))
+            connection.execute('UPDATE accounts SET email_verified_at=COALESCE(email_verified_at, ?) WHERE user_id=?',
+                               (time.time(), row['user_id']))
+        return True
+
+    def reset_password(self, token: str, password_hash: str) -> bool:
+        if not token or len(token) > 256:
+            return False
+        with closing(self.connect()) as connection, connection:
+            connection.execute('BEGIN IMMEDIATE')
+            row = connection.execute('SELECT user_id FROM email_tokens WHERE token_hash=? AND purpose=? AND expires_at>?',
+                                     (token_hash(token), 'reset-password', time.time())).fetchone()
+            if not row:
+                return False
+            user_id = row['user_id']
+            connection.execute('DELETE FROM email_tokens WHERE user_id=?', (user_id,))
+            # Le lien reçu par e-mail prouve aussi la possession de l'adresse.
+            connection.execute('UPDATE accounts SET password_hash=?, email_verified_at=COALESCE(email_verified_at, ?) '
+                               'WHERE user_id=?', (password_hash, time.time(), user_id))
+            connection.execute('DELETE FROM auth_sessions WHERE user_id=?', (user_id,))
+        return True
 
     def logout(self, token: str | None):
         if not token:

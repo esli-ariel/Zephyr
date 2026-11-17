@@ -10,9 +10,26 @@ class Settings(BaseSettings):
     auth_enabled: bool = True
     auth_cookie_secure: bool = False
     persistence_enabled: bool = True
+    # Autorise plusieurs workers API : verrou fichier par apprenant et rechargement
+    # de l'état depuis SQLite à chaque requête. Inutile (et plus lent) avec un seul processus.
+    multi_process: bool = False
+    # true derrière un reverse proxy de confiance : l'IP cliente est la dernière entrée de X-Forwarded-For.
+    trust_proxy_headers: bool = False
     database_path: str = str(
         Path(__file__).resolve().parents[1] / "data" / "zephyr.sqlite3"
     )
+
+    # E-mails (confirmation d'adresse et réinitialisation du mot de passe)
+    # off : aucun envoi ; smtp : serveur SMTP ; console : écrit les liens dans les logs (développement).
+    email_delivery: str = "off"
+    email_verification_required: bool = False
+    public_base_url: str = "http://127.0.0.1:8000"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: str = "starttls"  # starttls | ssl | none
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
 
     # OpenRouter
     openrouter_api_key: str = ""

@@ -1,5 +1,12 @@
 # 📋 Changelog — Zéphyr
 
+## E-mails de compte, multi-workers et dépendances — 17/11/2026
+
+- Confirmation d’adresse (facultative, ou obligatoire avec `EMAIL_VERIFICATION_REQUIRED`) et « Mot de passe oublié » par lien à usage unique ; SMTP configurable, mode `console` pour le développement. Désactivé par défaut (`EMAIL_DELIVERY=off`), comptes existants inchangés.
+- Jetons hachés en base, lien dans le fragment d’URL, réponses identiques que le compte existe ou non, limitation des demandes, sessions révoquées après réinitialisation. Interface : écrans oubli, réinitialisation, confirmation et renvoi.
+- `MULTI_PROCESS=true` : plusieurs workers API sans écrasement des sauvegardes (verrou fichier par apprenant + rechargement SQLite). Vérifié avec 2 workers.
+- Starlette 1.10.0, FastAPI 0.163.1, `httpx2` pour les tests : plus aucun avertissement (B005). 316 Python et 47 Node réussis. Version conservée à 0.8.9.
+
 ## Transcription et validation automatique — 13/11/2026
 
 - Choix de langue directement dans le chat : français, anglais britannique/américain et langues existantes, synchronisé avec les réglages et mémorisé.

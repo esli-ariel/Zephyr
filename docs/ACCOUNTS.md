@@ -5,8 +5,9 @@
 Dans `/ui/`, ouvrir **Se connecter → Créer un compte**. Renseigner prénom, adresse
 e-mail et mot de passe de 8 à 128 caractères, puis sa confirmation. Le compte est
 utilisable immédiatement. Le bouton **Mon compte** permet de se déconnecter.
-Les comptes appartiennent à cette installation de Zéphyr : aucune vérification
-ou réinitialisation par e-mail n’est encore disponible. Aucun e-mail n’est envoyé.
+Les comptes appartiennent à cette installation de Zéphyr. Par défaut (`EMAIL_DELIVERY=off`)
+aucun e-mail n’est envoyé ; avec un serveur SMTP configuré, l’adresse est confirmée par
+lien et le mot de passe peut être réinitialisé (voir « E-mails de compte » ci-dessous).
 
 Chaque compte reçoit un profil vide. Les anciens profils anonymes restent dans
 SQLite, mais un compte ne peut pas les réclamer par leur UUID depuis l’API.
@@ -19,6 +20,11 @@ SQLite, mais un compte ne peut pas les réclamer par leur UUID depuis l’API.
 | `POST /api/auth/login` | Ouvrir une nouvelle session et remplacer le cookie présenté |
 | `GET /api/auth/session` | Retrouver le compte et son `learner_id` principal |
 | `POST /api/auth/logout` | Révoquer la session et supprimer le cookie |
+| `GET /api/auth/options` | Savoir si les e-mails et la confirmation obligatoire sont actifs |
+| `POST /api/auth/verify-email` | Confirmer l’adresse avec `{"token": "..."}` |
+| `POST /api/auth/resend-verification` | Renvoyer le lien de confirmation (`{"email": "..."}`) |
+| `POST /api/auth/forgot-password` | Demander un lien de réinitialisation (`{"email": "..."}`) |
+| `POST /api/auth/reset-password` | Choisir un nouveau mot de passe (`{"token", "password"}`) |
 
 Les mutations exigent `X-Zephyr-Request: 1`. L’origine, lorsqu’elle est fournie,
 doit correspondre à celle du serveur. Le marqueur est documenté dans `/docs`
@@ -69,11 +75,38 @@ et [sessions OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Manag
 mode `AUTH_ENABLED=false` est réservé aux tests et outils locaux. Il ne convient
 pas à une installation exposée. Avec `APP_ENV=production`, le démarrage exige
 l’authentification et `AUTH_COOKIE_SECURE=true` ; le service doit être servi en HTTPS.
-Le prototype pédagogique reste limité à un processus API.
+Le prototype tourne par défaut dans un seul processus API ; `MULTI_PROCESS=true` autorise
+plusieurs workers (voir le README).
 
 La sauvegarde SQLite existante inclut désormais les comptes et sessions.
 Une restauration revient aussi à l’état des sessions à la date de cette copie ;
 une maintenance peut les révoquer avant remise en service.
+
+## E-mails de compte
+
+Configuration (`backend/.env`, voir `.env.example`) : `EMAIL_DELIVERY=smtp`, `SMTP_HOST`,
+`SMTP_PORT`, `SMTP_SECURITY` (`starttls` par défaut, `ssl` ou `none`), `SMTP_USERNAME`,
+`SMTP_PASSWORD`, `SMTP_FROM` et `PUBLIC_BASE_URL` (adresse publique utilisée dans les
+liens). `EMAIL_DELIVERY=console` écrit les liens dans les journaux du serveur pour tester
+en local ; il est refusé en production. Une configuration incohérente empêche le démarrage.
+
+- **Confirmation d’adresse** : un lien valable 24 h est envoyé à l’inscription. Par défaut
+  le compte reste utilisable immédiatement et la confirmation est facultative. Avec
+  `EMAIL_VERIFICATION_REQUIRED=true`, l’inscription n’ouvre pas de session (`202`) et la
+  connexion répond `403` tant que l’adresse n’est pas confirmée — uniquement après un mot de
+  passe correct, pour ne rien révéler sur les comptes. Les comptes créés avant l’activation
+  restent non confirmés et doivent demander un lien (« Renvoyer le lien »).
+- **Mot de passe oublié** : lien valable 1 h, à usage unique. La réinitialisation révoque
+  toutes les sessions du compte, confirme l’adresse et n’ouvre pas de session automatiquement.
+  Un mot de passe invalide (`422`) ne consomme pas le lien.
+- **Sécurité** : jetons aléatoires de 256 bits, stockés hachés (SHA-256) ; un nouvel envoi
+  invalide le lien précédent du même type ; le jeton est dans le fragment de l’URL
+  (`/ui/#reset-password=…`), donc absent des journaux du serveur et des en-têtes `Referer`
+  et retiré de la barre d’adresse à l’ouverture. `forgot-password` et `resend-verification`
+  répondent `202` que le compte existe ou non et envoient hors de la réponse HTTP. Limites sur
+  15 min : 10/IP et 3/adresse pour les demandes de lien, 20/IP (confirmation) et 10/IP
+  (réinitialisation). Les échecs d’envoi sont journalisés sans l’adresse.
+- Sans configuration d’e-mail, `forgot-password` répond `503` et l’interface n’affiche pas le lien.
 
 ## Récupérer un ancien profil local
 
