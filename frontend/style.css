@@ -67,3 +67,24 @@ html[data-theme="day"] .orb-stage{background:radial-gradient(ellipse,#9bd4dd29 0
 
 [data-point-scene="object"] .experience .orb-label{display:none}
 [data-point-scene="object"] .experience .status{width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Invitation: a slow ring around the field says "touch to speak" while Zéphyr is idle. */
+.orb-stage::after{content:"";position:absolute;left:50%;top:50%;width:min(62%,300px);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%) scale(.9);border:1px solid color-mix(in srgb,var(--cyan) 45%,transparent);opacity:0;pointer-events:none}
+body[data-point-scene="wandering"] .orb-stage::after,body[data-point-scene="object"] .orb-stage::after{animation:orb-invite 3.6s ease-out infinite}
+body.conversation-active .orb-stage::after{animation:none}
+@keyframes orb-invite{0%{transform:translate(-50%,-50%) scale(.9);opacity:.55}100%{transform:translate(-50%,-50%) scale(1.25);opacity:0}}
+@media(prefers-reduced-motion:reduce){.orb-stage::after{animation:none!important}}
+#orb:focus-visible{outline:2px solid var(--cyan);outline-offset:-6px;border-radius:12px}
+
+/* Mobile: the field and the microphone must be visible without scrolling. */
+@media(max-width:600px){
+  .eyebrow{display:none}
+  .intro{margin-top:14px}
+  h1{font-size:clamp(26px,8vw,34px);letter-spacing:-1.2px;margin:10px 0}
+  .intro p{font-size:13px;line-height:1.5;margin:0}
+  .intro p br{display:none}
+  .orb-stage{height:clamp(240px,36vh,320px);min-height:240px}
+  .orb-label.right,.orb-label.left{top:4px;left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}
+  .voice-actions{margin-top:12px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .mic{min-width:56px;min-height:56px}
+}

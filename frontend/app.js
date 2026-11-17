@@ -243,9 +243,20 @@
   const canvas=$('orb'),ctx=canvas.getContext('2d');
   let width=0,height=0,lastFrame=0,rotation=0,motionTime=0,engagement=0,themeBlend=document.documentElement.dataset.theme==='day'?1:0;
   const feeling={listening:0,thinking:0,speaking:0};
+  // Resting cloud: a soft, centre-dense ellipsoid (a small galaxy) instead of a rectangular scatter.
+  function restingPosition(i){
+    const radius=Math.pow((i*.754877666)%1,.62)*1.12,azimuth=i*2.399963229728653,cosPolar=1-2*((Math.sin(i*12.9898)*43758.5453%1+1)%1),sinPolar=Math.sqrt(1-cosPolar*cosPolar);
+    return{freeX:radius*sinPolar*Math.cos(azimuth)*1.12,freeY:radius*cosPolar*.82,freeZ:radius*sinPolar*Math.sin(azimuth)*.55};
+  }
+  const pointer={x:0,y:0,strength:0,target:0};
+  canvas.addEventListener('pointermove',event=>{const r=canvas.getBoundingClientRect();pointer.x=(event.clientX-r.left)/r.width*2-1;pointer.y=(event.clientY-r.top)/r.height*2-1;pointer.target=1;});
+  canvas.addEventListener('pointerleave',()=>{pointer.target=0;});
+  canvas.addEventListener('pointercancel',()=>{pointer.target=0;});
+  // Touching the field is the main call to action: it starts or stops listening.
+  canvas.addEventListener('click',()=>{if(!profileVisible&&!$('mic').disabled)$('mic').click();});
   const points=Array.from({length:2100},(_,i)=>{
     const y=1-2*(i+.5)/2100,r=Math.sqrt(1-y*y),angle=i*2.399963229728653;
-    return{x:r*Math.cos(angle),y,z:r*Math.sin(angle),freeX:Math.sin(i*71.17)*1.3,freeY:Math.cos(i*17.91)*.95,freeZ:Math.sin(i*31.7)*.55,position:null,size:.65+((i*.754877666)%1)*.65,spark:i%43===0,phase:i*.73,drifter:i%6===0,driftOffset:(i*.61803398875)%1};
+    return{x:r*Math.cos(angle),y,z:r*Math.sin(angle),...restingPosition(i),position:null,size:.65+((i*.754877666)%1)*.65,spark:i%43===0,phase:i*.73,drifter:i%6===0,driftOffset:(i*.61803398875)%1};
   });
   const shapeCache=new Map();
   function fallbackShape(index){if(!shapeCache.has(index)){shapeCache.set(index,vocabulary.buildGeometry(vocabulary.objects[index].id,points.length));if(shapeCache.size>4)shapeCache.delete(shapeCache.keys().next().value);}return shapeCache.get(index);}
@@ -296,8 +307,9 @@
     const showCaption=mode==='idle'&&smoothForm>.98&&activeWeight<.03&&(quiet||shapeSettledTime>.7);
     caption(showCaption,currentShapeIndex);
     document.body.dataset.pointScene=presence.mode==='humanoid'?'humanoid':mode==='idle'?(showCaption?'object':'wandering'):mode;
+    pointer.strength+=(pointer.target-pointer.strength)*(quiet?1:.12);
     const pulse=0,pulseAge=10;
-    if(presence.render({width,height,delta,time:motionTime,theme:themeBlend,quiet,state:mode,volume,form:smoothForm,objectId:vocabulary.objects[currentShapeIndex].id,pulse:0,pointer:{x:0,y:0,strength:0}}))return;
+    if(presence.render({width,height,delta,time:motionTime,theme:themeBlend,quiet,state:mode,volume,form:smoothForm,objectId:vocabulary.objects[currentShapeIndex].id,pulse:0,pointer:{x:pointer.x,y:pointer.y,strength:pointer.strength}}))return;
     const model=fallbackShape(currentShapeIndex);
     const base=Math.min(width*(.32+engagement*.035),height*.34,154+engagement*65)*(.84+.16*engagement);
     const amp=quiet?volume*.018:.018+engagement*.025+feeling.listening*.07+feeling.speaking*.10+volume*.23;
@@ -356,7 +368,10 @@
       const yy=p.position.y*Math.cos(tilt*tiltWeight)-p.position.z*Math.sin(tilt*tiltWeight),zz=p.position.y*Math.sin(tilt*tiltWeight)+p.position.z*Math.cos(tilt*tiltWeight);
       const perspective=2.8/(2.8-zz*.3);
       let px=width/2+p.position.x*base*perspective,py=height/2-12+yy*base*perspective;
-      return{x:px,y:py,z:zz,influence:0,flight,tint:p.driftOffset,size:p.size,spark:p.spark,perspective};
+      let influence=0;
+      if(pointer.strength>.01&&!quiet){const dx=px-(width/2+pointer.x*width/2),dy=py-(height/2+pointer.y*height/2),reach=base*.55,d2=dx*dx+dy*dy;
+        if(d2<reach*reach){const d=Math.sqrt(d2)||1,push=(1-d/reach)**2*base*.22*pointer.strength;px+=dx/d*push;py+=dy/d*push;influence=(1-d/reach)*pointer.strength;}}
+      return{x:px,y:py,z:zz,influence,flight,tint:p.driftOffset,size:p.size,spark:p.spark,perspective};
     }).sort((a,b)=>a.z-b.z);
     ctx.globalCompositeOperation=themeBlend<.2?'lighter':'source-over';
     for(const p of projected){
