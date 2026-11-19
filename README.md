@@ -1,6 +1,6 @@
 # 🌪️ Zéphyr
 
-## Interface 0.9 (non publiée) — globe, mascotte et confort quotidien
+## Version 0.9.0 — globe, mascotte et confort quotidien — 19 novembre 2026
 
 Le nuage devient un **globe de points relié en réseau** (impulsions lumineuses, neurones qui s'allument en réflexion, anneaux sonores en réponse) et l'avatar est remplacé par la **mascotte « bonhomme de mots »**, avec le chapeau et les lettres de la langue apprise. Nouveau logo, système de design (`theme.css`, police Inter locale), navigation mobile, onboarding, série de jours locale, sous-titres, sons et réduction des animations. Accessibilité : texte minimum 12 px, contrastes AA, titre principal. Les 15 objets en points et le buste sont retirés ; voir [PRESENCE](docs/PRESENCE.md).
 
@@ -9,7 +9,7 @@ Le nuage devient un **globe de points relié en réseau** (impulsions lumineuses
 Objets sans textures : 15 silhouettes en points lumineux, contours renforcés et rotation douce. Avatar humanoïde redessiné en buste continu avec visage en lignes, maillage et particules ; bouche animée par la voix. Choix Points / Avatar mémorisé, phrases d’accueil conservées et aucune interaction souris/toucher sur les points. [Guide de présence](docs/PRESENCE.md). Validation : 293 Python et 40 Node réussis (2 avertissements existants). Serveur local : `/ui/`, API et OpenAPI annoncent 0.8.9.
 
 
-Assistant d’apprentissage des langues. La version **0.8.9** fournit un
+Assistant d’apprentissage des langues. La version **0.9.0** fournit un
 prototype backend Python/FastAPI : conversation avec OpenRouter, profil apprenant,
 évaluation adaptative CECRL, leçons, exercices, correction, vocabulaire,
 grammaire, recommandations et plans personnalisés.

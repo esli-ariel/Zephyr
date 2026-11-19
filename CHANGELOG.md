@@ -1,13 +1,14 @@
 # 📋 Changelog — Zéphyr
 
-## Interface 0.9 : globe, mascotte et confort — 19/11/2026 (non publiée)
+## [0.9.0] — 19/11/2026 — globe, mascotte et confort quotidien
 
 - Globe de points en réseau (WebGL) : impulsions lumineuses, salves de neurones en réflexion, ondes sonores concentriques en réponse, couleur par langue et par état, qualité adaptative sur appareils lents, repli 2D.
 - Mascotte « bonhomme de mots » (SVG) avec chapeau et lettres selon la langue ; remplace le buste humanoïde et les 15 objets.
 - Nouveau logo, `theme.css`, police Inter locale (SIL OFL), disposition bureau conversation à gauche, barre d'onglets mobile, accueil en un geste, onboarding, séance du jour en tête, série de jours locale, sous-titres, sons, vibration, espace pour parler, réduction des animations.
 - Accessibilité : texte ≥ 12 px, contrastes AA, titre principal, cibles ≥ 44 px.
 - Interface servie avec `Cache-Control: no-cache` ; `backend/.env` lu par chemin absolu ; message clair si la clé OpenRouter manque ; journal serveur des réponses IA rejetées.
-- Tests : streak, mascotte, présence (Node) ; interface (Python).
+- Tests : série de jours, mascotte, présence (Node) ; interface et nouvel essai IA (Python). API et OpenAPI passent en 0.9.0.
+- Nouvel essai unique quand le modèle renvoie un format invalide (leçons, exercices, correction).
 
 ## E-mails de compte, multi-workers et dépendances — 17/11/2026
 
