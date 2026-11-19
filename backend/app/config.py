@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     # OpenRouter
     openrouter_api_key: str = ""
     openrouter_model: str = ""
+    # Modèles de secours séparés par des virgules (ex. openrouter/free), essayés si le modèle principal échoue.
+    openrouter_fallback_models: str = ""
 
     # Frontend
     frontend_url: str = "http://localhost:4000"

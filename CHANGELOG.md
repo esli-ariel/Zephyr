@@ -1,6 +1,12 @@
 # 📋 Changelog — Zéphyr
 
-## Comptes : anciens comptes protégés et inscription discrète — 19/11/2026 (non publiée)
+## [0.9.1] — 19/11/2026 — comptes, modèle de secours et CI
+
+- Modèle de secours : `OPENROUTER_FALLBACK_MODELS` (liste séparée par des virgules, ex. `openrouter/free`) essayé si le modèle principal renvoie une erreur, est limité ou vide ; erreur finale sans détail du fournisseur. Vérifié en réel avec un modèle principal inexistant.
+- CI GitHub Actions : tests Python et Node, syntaxe de chaque script de l'interface, `scripts/check_release.py` (fichiers référencés par `index.html`, version de l'API égale à la dernière entrée du CHANGELOG). Corrige la référence à `humanoid.mjs`, supprimé.
+- API et OpenAPI passent en 0.9.1.
+
+### Comptes : anciens comptes protégés et inscription discrète
 
 - Les comptes existants avant la confirmation d'adresse (`legacy_account`) ne sont plus bloqués quand `EMAIL_VERIFICATION_REQUIRED=true` ; ils restent non confirmés et peuvent confirmer plus tard.
 - Confirmation obligatoire : une inscription avec une adresse déjà connue renvoie la même réponse qu'une nouvelle (202) et envoie au propriétaire un e-mail « vous avez déjà un compte » sans jeton. Confirmation facultative : `409` conservé (voir ADR-028).

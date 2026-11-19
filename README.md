@@ -1,5 +1,9 @@
 # 🌪️ Zéphyr
 
+## Version 0.9.1 — comptes, modèle de secours et CI — 19 novembre 2026
+
+Les anciens comptes ne sont plus bloqués par la confirmation d'adresse obligatoire, et une inscription ne révèle plus si une adresse existe (ADR-028). Un **modèle de secours** (`OPENROUTER_FALLBACK_MODELS`, par défaut `openrouter/free` dans `.env.example`) prend le relais si le modèle principal est indisponible ou limité. Un format IA invalide est retenté une fois. La CI vérifie la syntaxe de l'interface, les tests Python et Node, les fichiers référencés par `index.html` et la cohérence de la version.
+
 ## Version 0.9.0 — globe, mascotte et confort quotidien — 19 novembre 2026
 
 Le nuage devient un **globe de points relié en réseau** (impulsions lumineuses, neurones qui s'allument en réflexion, anneaux sonores en réponse) et l'avatar est remplacé par la **mascotte « bonhomme de mots »**, avec le chapeau et les lettres de la langue apprise. Nouveau logo, système de design (`theme.css`, police Inter locale), navigation mobile, onboarding, série de jours locale, sous-titres, sons et réduction des animations. Accessibilité : texte minimum 12 px, contrastes AA, titre principal. Les 15 objets en points et le buste sont retirés ; voir [PRESENCE](docs/PRESENCE.md).
@@ -27,7 +31,7 @@ cd backend
 python -m uvicorn app.main:app --reload
 ```
 
-Renseigner `OPENROUTER_API_KEY` et `OPENROUTER_MODEL` dans `backend/.env`
+Renseigner `OPENROUTER_API_KEY` et `OPENROUTER_MODEL` dans `backend/.env` (et, au choix, `OPENROUTER_FALLBACK_MODELS=openrouter/free` : modèle gratuit de secours, quotas gratuits limités)
 pour les conversations, la génération et les corrections ouvertes.
 Si une variable `DEBUG` existe déjà dans le terminal, elle doit contenir un
 booléen (`true` ou `false`) : les variables du terminal priment sur `.env`.

@@ -222,3 +222,44 @@ def test_chat_and_parse_gives_up_after_two_invalid_answers():
     with pytest.raises(RuntimeError):
         asyncio.run(chat_and_parse(chat, [], lambda r: parse_response(EvaluationResponse, r)))
     assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_openrouter_falls_back_to_the_next_model_when_the_first_one_fails(monkeypatch):
+    from app.llm import openrouter
+    client = OpenRouterClient()
+    client.api_key, client.model, client.fallback_models = "test-only", "primary", ["backup-free"]
+    seen = []
+
+    def handler(request):
+        model = json.loads(request.content)["model"]
+        seen.append(model)
+        if model == "primary":
+            return httpx.Response(429, text="private upstream detail")
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Bonjour"}}]})
+
+    original = httpx.AsyncClient
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(openrouter.httpx, "AsyncClient", lambda **kwargs: original(transport=transport, **kwargs))
+    assert await ORIGINAL_CHAT(client, []) == "Bonjour"
+    assert seen == ["primary", "backup-free"]
+
+
+@pytest.mark.asyncio
+async def test_openrouter_reports_the_last_error_when_every_model_fails(monkeypatch):
+    from app.llm import openrouter
+    client = OpenRouterClient()
+    client.api_key, client.model, client.fallback_models = "test-only", "primary", ["backup-free"]
+    transport = httpx.MockTransport(lambda request: httpx.Response(503, text="private upstream detail"))
+    original = httpx.AsyncClient
+    monkeypatch.setattr(openrouter.httpx, "AsyncClient", lambda **kwargs: original(transport=transport, **kwargs))
+    with pytest.raises(RuntimeError) as error:
+        await ORIGINAL_CHAT(client, [])
+    assert "503" in str(error.value) and "private upstream detail" not in str(error.value)
+
+
+def test_fallback_models_are_parsed_and_never_repeat_the_primary(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "openrouter_model", "primary")
+    monkeypatch.setattr(settings, "openrouter_fallback_models", " backup-free , primary ,, other ")
+    assert OpenRouterClient().fallback_models == ["backup-free", "other"]
