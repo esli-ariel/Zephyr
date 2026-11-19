@@ -40,7 +40,8 @@ class Settings(BaseSettings):
 
     # Configuration
     model_config = SettingsConfigDict(
-        env_file=".env",
+        # Chemin absolu : le fichier est lu quel que soit le dossier de lancement.
+        env_file=str(Path(__file__).resolve().parents[1] / ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
