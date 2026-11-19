@@ -14,7 +14,7 @@ class OpenRouterClient:
 
         if not self.api_key:
             raise ValueError(
-                "OPENROUTER_API_KEY n'est pas configurée."
+                "Zéphyr ne peut pas répondre pour le moment : la clé OPENROUTER_API_KEY n'est pas configurée dans backend/.env."
             )
 
         if not self.model:
