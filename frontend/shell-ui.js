@@ -134,7 +134,8 @@
   new MutationObserver(()=>{
     const state=document.body.dataset.voiceState;clearTimeout(hideTimer);
     if(state==='speaking'&&captionsOn()){const replies=document.querySelectorAll('#messages .message.assistant p'),text=replies[replies.length-1]?.textContent.trim();
-      if(text){caption.textContent=text.length>180?text.slice(0,177)+'…':text;caption.classList.add('on');}}
+      if(text){const plain=text.replace(/```[\s\S]*?```/g,' ').replace(/[*_`#>~|]/g,'').replace(/^\s*[-•]\s+/gm,'').replace(/\p{Extended_Pictographic}/gu,'').replace(/\s+/g,' ').trim();
+        const limit=innerWidth<600?88:140;caption.textContent=plain.length>limit?plain.slice(0,limit-3).replace(/\s+\S*$/,'')+'…':plain;caption.classList.add('on');}}
     else hideTimer=setTimeout(()=>caption.classList.remove('on'),700);
   }).observe(document.body,{attributes:true,attributeFilter:['data-voice-state']});
 

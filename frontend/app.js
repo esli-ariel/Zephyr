@@ -101,7 +101,7 @@
     silence();busy=true;controls();state('thinking');$('suggestions')?.remove();append('user',text);ui.input.value='';ui.input.style.height='auto';clearTranscript();
     notice('Zéphyr réfléchit à votre message.');
     try{const data=await request('/api/chat',{method:'POST',body:JSON.stringify({message:text})});append('assistant',data.response);state('idle');notice('À vous. Continuez par écrit ou activez le microphone.');speak(data.response);refreshProfile();}
-    catch(error){voiceLoop?.disable();state('idle');ui.input.value=text;notice(error.name==='TimeoutError'?'La réponse a pris trop de temps. Votre message est conservé pour réessayer.':error.message,true);}
+    catch(error){voiceLoop?.disable();state('idle');ui.input.value=text;notice(error.name==='TimeoutError'?'La réponse a pris trop de temps. Votre message est conservé pour réessayer.':error.status>=500&&error.status!==503&&/IA invalide|OpenRouter/.test(error.message)?'Zéphyr n’a pas réussi à répondre cette fois. Votre message est conservé : envoyez-le de nouveau.':error.message,true);}
     finally{busy=false;controls();voiceLoop?.schedule();}
   }
   function stopMic(submit=true){

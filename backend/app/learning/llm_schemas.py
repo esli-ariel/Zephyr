@@ -1,5 +1,6 @@
 """Contrats stricts des réponses structurées du modèle, sans coercition silencieuse."""
 import json
+import logging
 from typing import Annotated, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -7,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 Text = Annotated[str, Field(min_length=1, max_length=5000)]
 Level = Literal["A1", "A2", "B1", "B2", "C1", "C2"]
 Skill = Literal["vocabulary", "grammar", "comprehension", "expression", "translation"]
+
+logger = logging.getLogger(__name__)
 
 
 class StrictResponse(BaseModel):
@@ -87,5 +90,11 @@ def parse_response(model: type[ResponseType], response: str) -> dict:
         data = json.loads(response, object_pairs_hook=unique_fields)
         return model.model_validate(data).model_dump()
     except (ValidationError, ValueError, TypeError, RecursionError) as exc:
+        # Diagnostic côté serveur : champs et types en cause, jamais le contenu du fournisseur.
+        if isinstance(exc, ValidationError):
+            detail = "; ".join(f"{'.'.join(map(str, e['loc']))}:{e['type']}" for e in exc.errors()[:6])
+        else:
+            detail = f"{type(exc).__name__} (réponse de {len(response)} caractères, début {response.lstrip()[:1]!r})"
+        logger.warning("Réponse IA rejetée par %s : %s", model.__name__, detail)
         # Ne pas recopier la réponse du fournisseur dans l'erreur exposée à l'API.
         raise RuntimeError("Réponse IA invalide : le format attendu n'est pas respecté.") from exc
