@@ -34,6 +34,8 @@ def validate_settings() -> None:
 
 
 def link(kind: str, token: str) -> str:
+    if kind == "account-exists":
+        return f"{settings.public_base_url.rstrip('/')}/ui/"
     # Le jeton est dans le fragment : il n'est ni envoyé au serveur ni conservé dans ses journaux.
     return f"{settings.public_base_url.rstrip('/')}/ui/#{kind}={token}"
 
@@ -49,6 +51,13 @@ def build(kind: str, to: str, name: str, token: str) -> EmailMessage:
             f"Bonjour {name},\n\nConfirmez votre adresse e-mail en ouvrant ce lien "
             f"(valable 24 heures) :\n\n{url}\n\nSi vous n'avez pas créé de compte Zéphyr, "
             "ignorez ce message.\n")
+    elif kind == "account-exists":
+        message["Subject"] = "Vous avez déjà un compte Zéphyr"
+        message.set_content(
+            f"Bonjour {name},\n\nQuelqu'un vient de tenter de créer un compte Zéphyr avec cette adresse, "
+            f"mais vous en avez déjà un. Connectez-vous ici :\n\n{url}\n\nSi vous avez oublié votre mot de "
+            "passe, utilisez « Mot de passe oublié » sur la page de connexion. Si ce n'était pas vous, "
+            "ignorez ce message : rien n'a été modifié.\n")
     else:
         message["Subject"] = "Réinitialisation de votre mot de passe Zéphyr"
         message.set_content(

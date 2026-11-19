@@ -219,3 +219,47 @@ def test_invalid_email_configuration_stops_startup(monkeypatch, values):
         monkeypatch.setattr(settings, key, value)
     with pytest.raises(RuntimeError):
         mailer.validate_settings()
+
+
+def test_existing_accounts_are_grandfathered_when_confirmation_becomes_required(tmp_path, monkeypatch):
+    path = tmp_path / 'legacy.sqlite3'
+    with sqlite3.connect(path) as db:
+        db.executescript('''CREATE TABLE learner_states (learner_id TEXT PRIMARY KEY, payload TEXT NOT NULL);
+            CREATE TABLE accounts (user_id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE,
+              password_hash TEXT NOT NULL, name TEXT NOT NULL, learner_id TEXT NOT NULL);
+            INSERT INTO accounts VALUES ('u', 'old@example.invalid', 'h', 'Old', 'l');''')
+    store = auth.AuthStore(str(path))
+    old = store.credentials('old@example.invalid')
+    assert old['legacy_account'] == 1 and old['email_verified_at'] is None  # jamais faussement « confirmé »
+    token = store.new_session('u', None)
+    assert store.authenticate(token, require_verified=True)['email'] == 'old@example.invalid'
+    auth.AuthStore(str(path))  # idempotent : la migration ne marque pas deux fois
+    assert store.credentials('old@example.invalid')['legacy_account'] == 1
+
+
+def test_accounts_created_after_the_migration_are_not_grandfathered(client, outbox, monkeypatch):
+    assert register(client).status_code == 201
+    client.post('/api/auth/logout')
+    monkeypatch.setattr(settings, 'email_verification_required', True)
+    assert login(client).status_code == 403
+    assert client.get('/api/auth/session').status_code == 401
+
+
+def test_registering_an_existing_address_reveals_nothing_when_confirmation_is_required(client, outbox, monkeypatch):
+    monkeypatch.setattr(settings, 'email_verification_required', True)
+    first = register(client)
+    second = register(client)
+    assert first.status_code == second.status_code == 202
+    assert first.json() == second.json()
+    assert 'set-cookie' not in second.headers
+    kinds = [m['Subject'] for m in outbox]
+    assert any('Confirmez' in s for s in kinds) and any('déjà un compte' in s for s in kinds)
+    exists = next(m for m in outbox if 'déjà un compte' in m['Subject'])
+    assert exists['To'] == EMAIL and 'zephyr.example.invalid/ui/' in exists.get_content()
+    assert 'token' not in exists.get_content().lower()
+
+
+def test_registering_an_existing_address_still_conflicts_when_signing_in_immediately(client, outbox):
+    assert register(client).status_code == 201
+    response = register(client)
+    assert response.status_code == 409

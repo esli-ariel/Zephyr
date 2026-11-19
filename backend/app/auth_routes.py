@@ -138,6 +138,13 @@ async def register(data: Registration, request: Request, response: Response, bac
             capture_state(learner.agent, learner.assessment),
             open_session=not settings.email_verification_required)
     except sqlite3.IntegrityError:
+        if settings.email_verification_required and mailer.enabled():
+            # Même réponse qu'une inscription réussie : seule la boîte mail du propriétaire apprend que le compte existe.
+            existing = store.credentials(data.email)
+            if existing:
+                background.add_task(mailer.send, 'account-exists', existing['email'], existing['name'], '')
+            response.status_code = 202
+            return {'authentication_required': True, 'verification_required': True, 'email': data.email}
         raise HTTPException(409, 'Impossible de créer ce compte. Essayez de vous connecter.') from None
     request.app.state.learners.sessions[learner.learner_id] = learner
     if mailer.enabled():
@@ -160,7 +167,7 @@ async def login(data: Credentials, request: Request, response: Response):
                                          account['password_hash'] if account else store.dummy_password)
     if not valid or account is None:
         raise HTTPException(401, 'Adresse e-mail ou mot de passe incorrect.')
-    if settings.email_verification_required and account['email_verified_at'] is None:
+    if settings.email_verification_required and account['email_verified_at'] is None and not account['legacy_account']:
         # Révélé seulement après un mot de passe correct : aucune énumération de comptes.
         raise HTTPException(403, 'Confirmez votre adresse e-mail avant de vous connecter.')
     token = store.new_session(account['user_id'], request.cookies.get(COOKIE_NAME))

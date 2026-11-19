@@ -108,6 +108,10 @@ en local ; il est refusé en production. Une configuration incohérente empêche
   (réinitialisation). Les échecs d’envoi sont journalisés sans l’adresse.
 - Sans configuration d’e-mail, `forgot-password` répond `503` et l’interface n’affiche pas le lien.
 
+### Anciens comptes et inscription répétée
+
+Les comptes créés avant la confirmation d'adresse sont marqués `legacy_account` à la migration : activer `EMAIL_VERIFICATION_REQUIRED` ne les bloque pas, et leur écran de compte propose de confirmer l'adresse. Avec la confirmation obligatoire, s'inscrire avec une adresse déjà utilisée donne la même réponse (`202`) qu'une nouvelle inscription, et le propriétaire reçoit un e-mail « vous avez déjà un compte ». Avec la confirmation facultative (connexion immédiate), une adresse déjà utilisée reste signalée par `409`.
+
 ## Récupérer un ancien profil local
 
 Une copie pré-authentification a été créée lors de la mise à jour du 12 novembre :

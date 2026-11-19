@@ -1,5 +1,11 @@
 # 📋 Changelog — Zéphyr
 
+## Comptes : anciens comptes protégés et inscription discrète — 19/11/2026 (non publiée)
+
+- Les comptes existants avant la confirmation d'adresse (`legacy_account`) ne sont plus bloqués quand `EMAIL_VERIFICATION_REQUIRED=true` ; ils restent non confirmés et peuvent confirmer plus tard.
+- Confirmation obligatoire : une inscription avec une adresse déjà connue renvoie la même réponse qu'une nouvelle (202) et envoie au propriétaire un e-mail « vous avez déjà un compte » sans jeton. Confirmation facultative : `409` conservé (voir ADR-028).
+- 4 tests Python ajoutés (migration idempotente, comptes récents non protégés, aucune fuite, conflit conservé).
+
 ## [0.9.0] — 19/11/2026 — globe, mascotte et confort quotidien
 
 - Globe de points en réseau (WebGL) : impulsions lumineuses, salves de neurones en réflexion, ondes sonores concentriques en réponse, couleur par langue et par état, qualité adaptative sur appareils lents, repli 2D.

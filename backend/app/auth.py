@@ -72,6 +72,14 @@ class AuthStore:
                     connection.execute('ALTER TABLE accounts ADD COLUMN email_verified_at REAL')
                 except sqlite3.OperationalError:  # un autre worker vient de la créer
                     pass
+            if 'legacy_account' not in columns:
+                # Comptes antérieurs à la confirmation d'adresse : ils ne sont jamais bloqués quand elle devient
+                # obligatoire (ils peuvent la confirmer plus tard). Les comptes créés ensuite ne sont pas concernés.
+                try:
+                    connection.execute('ALTER TABLE accounts ADD COLUMN legacy_account INTEGER NOT NULL DEFAULT 0')
+                    connection.execute('UPDATE accounts SET legacy_account=1 WHERE email_verified_at IS NULL')
+                except sqlite3.OperationalError:  # un autre worker vient de la migrer
+                    pass
         self.dummy_password = hash_password(secrets.token_urlsafe(32))
 
     def connect(self):
@@ -115,10 +123,10 @@ class AuthStore:
         if not token or len(token) > 256:
             return None
         with closing(self.connect()) as connection:
-            row = connection.execute('''SELECT a.user_id, a.email, a.name, a.learner_id, a.email_verified_at
+            row = connection.execute('''SELECT a.user_id, a.email, a.name, a.learner_id, a.email_verified_at, a.legacy_account
                 FROM auth_sessions s JOIN accounts a ON a.user_id=s.user_id
                 WHERE s.token_hash=? AND s.expires_at>?''', (token_hash(token), time.time())).fetchone()
-        if row and require_verified and row['email_verified_at'] is None:
+        if row and require_verified and row['email_verified_at'] is None and not row['legacy_account']:
             return None  # session ouverte avant l'exigence de confirmation
         return dict(row) if row else None
 
