@@ -1,6 +1,7 @@
 /* Zéphyr design system v1 — loaded last: tokens, typography, components, mobile navigation.
    Palette: teal (identity) · warm amber (energy, "network nodes") · violet (reflection). */
 
+@font-face{font-family:"Inter";src:url("/ui/fonts/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 :root{
   color-scheme:dark;
   --bg:#070e14;--panel:#0d1821;--ink:#eaf3f4;--muted:#9fb3bb;--cyan:#6fe3d8;--line:#1e3140;
@@ -186,6 +187,28 @@ dialog.onboarding::backdrop{background:rgb(3 8 12/.72);backdrop-filter:blur(6px)
 
 body .more-menu .presence-switch{flex-basis:100%;margin:0 auto 4px}
 
-body .auth-mobile-brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:20px;letter-spacing:-.02em;font-weight:650}
+@media(max-width:760px){body .auth-mobile-brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:20px;letter-spacing:-.02em;font-weight:650}}
+@media(min-width:761px){body .auth-mobile-brand{display:none}}
 body .auth-mobile-brand img{border-radius:9px}
 body .auth-mobile-brand>span{flex-basis:100%;font-size:13px;font-weight:450;letter-spacing:0;color:var(--muted)}
+
+/* ---------- Desktop layout: the conversation leads, the companion sits beside it ---------- */
+@media(min-width:801px){
+  #conversation-view:not(.profile-open){grid-template-columns:minmax(360px,1fr) minmax(0,1fr)}
+  #conversation-view>.conversation{order:-1}
+  #conversation-view>.experience{border-right:0;border-left:1px solid var(--line);padding:26px 0 20px 34px}
+  body .orb-stage{height:clamp(260px,34vh,380px)}
+}
+
+/* ---------- Streak, captions, toggles ---------- */
+.streak{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 10%,transparent);color:var(--ink);font-size:13px;font-weight:600;white-space:nowrap}
+.streak[hidden]{display:none}
+.streak-dots{display:inline-flex;gap:3px}
+.streak-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.streak-dots i.on{background:var(--amber)}
+@media(max-width:600px){.streak-dots{display:none}.streak{padding:0 10px}}
+.voice-caption{position:absolute;left:12px;right:12px;bottom:52px;margin:0 auto;max-width:520px;padding:10px 16px;border-radius:var(--radius-m);background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);backdrop-filter:blur(8px);text-align:center;font-size:15px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;opacity:0;transform:translateY(6px);transition:opacity .25s var(--ease),transform .25s var(--ease);pointer-events:none;z-index:2}
+.voice-caption.on{opacity:1;transform:none}
+.chip-toggle{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:14px;transition:background .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease)}
+.chip-toggle[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:var(--accent);color:var(--accent);font-weight:600}
+html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-motion="reduced"] *::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}

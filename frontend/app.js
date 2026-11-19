@@ -4,7 +4,9 @@
   const ui = {mic:$('mic'),send:$('send'),input:$('message'),status:$('status'),notice:$('notice'),messages:$('messages'),draft:$('draft'),sound:$('sound'),stop:$('stop'),demo:$('demo')};
   const recognitionType = window.SpeechRecognition || window.webkitSpeechRecognition;
   const synth = window.speechSynthesis;
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  // System preference, or the in-app switch in the « Plus d'options » menu.
+  const reducedMotion = {get matches(){return reducedMotionQuery.matches||document.documentElement.dataset.motion==='reduced';}};
   let learnerId = null, ready = false, busy = false, listening = false, starting = false,learningLocked=false;
   let presence=null,profilePage=null,profileVisible=false,currentAccount=null,oralAnswer=null,learningUI=null,companion=null,voiceLoop=null,accountUI=null,voiceEngine=null,voiceSettings=null,voiceSettingsOpen=false,dictationPending=false,approvalBlocked=false,dictationApproval=null,captureLanguage='fr-FR',voiceOn=true;
   let mode = 'idle', volume = 0, boundaryAt = 0, speechStart = 0;
@@ -289,7 +291,7 @@
     pointer.strength+=(pointer.target-pointer.strength)*(quiet?1:.12);
     hueNow=hueStep(hueNow,mode==='idle'?(languageHue[objectLanguage]??187):(stateHue[mode]??187),quiet?1:.05);
     const pulse=0,pulseAge=10;
-    if(presence.render({width,height,delta,time:motionTime,theme:themeBlend,quiet,state:mode,volume,form:0,pulse:0,hue:hueNow,pointer:{x:pointer.x,y:pointer.y,strength:pointer.strength}}))return;
+    if(presence.render({width,height,delta,time:motionTime,theme:themeBlend,quiet,state:mode,volume,form:0,pulse:0,hue:hueNow,language:objectLanguage,pointer:{x:pointer.x,y:pointer.y,strength:pointer.strength}}))return;
     const base=Math.min(width*(.32+engagement*.035),height*.34,154+engagement*65)*(.84+.16*engagement);
     const amp=quiet?volume*.018:.018+engagement*.025+feeling.listening*.07+feeling.speaking*.10+volume*.23;
     const breath=quiet?1:1+.025*Math.sin(motionTime*1.5)+feeling.speaking*(.035+volume*.10);

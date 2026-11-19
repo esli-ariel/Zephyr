@@ -89,3 +89,60 @@
   const check=()=>{if(shown||!gate||gate.disabled)return;shown=true;setTimeout(()=>{if(document.querySelector('dialog[open]'))return;render();dialog.showModal();},900);};
   if(gate){new MutationObserver(check).observe(gate,{attributes:true,attributeFilter:['disabled']});check();}
 })();
+
+// ---------------------------------------------------------------------------
+// Rhythm and comfort: streak of practice days, spoken captions, interface sounds, reduced motion.
+(function(){
+  const $=id=>document.getElementById(id);
+  const read=(key,fallback)=>{try{const value=localStorage.getItem(key);return value===null?fallback:value;}catch{return fallback;}};
+  const write=(key,value)=>{try{localStorage.setItem(key,value);}catch{}};
+  const more=$('more-menu');
+
+  // Streak: days on which a message was sent from this device (kept locally, never uploaded).
+  const dayKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  const days=()=>{try{return new Set(JSON.parse(read('zephyr.days','[]')));}catch{return new Set();}};
+  const chip=document.createElement('div');chip.className='streak';chip.hidden=true;
+  const tools=document.querySelector('.header-tools');if(tools)tools.prepend(chip);
+  function renderStreak(){
+    const set=days(),today=new Date();let streak=0;const cursor=new Date(today);
+    if(!set.has(dayKey(cursor)))cursor.setDate(cursor.getDate()-1);
+    while(set.has(dayKey(cursor))){streak++;cursor.setDate(cursor.getDate()-1);}
+    const week=Array.from({length:7},(_,i)=>{const d=new Date(today);d.setDate(today.getDate()-6+i);return set.has(dayKey(d));});
+    const done=week.filter(Boolean).length;
+    chip.hidden=!set.size;chip.title=`${streak} jour${streak>1?'s':''} d’affilée · ${done}/7 jours cette semaine (sur cet appareil)`;
+    chip.innerHTML=`<span aria-hidden="true">🔥</span><span>${streak} jour${streak>1?'s':''}</span><span class="streak-dots" aria-hidden="true">${week.map(on=>`<i class="${on?'on':''}"></i>`).join('')}</span>`;
+    chip.setAttribute('aria-label',chip.title);
+  }
+  const mark=()=>{const set=days();set.add(dayKey(new Date()));write('zephyr.days',JSON.stringify([...set].sort().slice(-60)));renderStreak();};
+  $('send')?.addEventListener('click',()=>{if($('message')?.value.trim())mark();});
+  renderStreak();
+
+  // Toggles live in the « Plus d'options » menu.
+  function toggle(label,key,fallback,apply){
+    const button=document.createElement('button');button.type='button';button.className='chip-toggle';
+    let on=read(key,fallback?'1':'0')==='1';
+    const paint=()=>{button.setAttribute('aria-pressed',String(on));button.textContent=label;apply(on);};
+    button.addEventListener('click',()=>{on=!on;write(key,on?'1':'0');paint();});paint();more?.append(button);return ()=>on;
+  }
+  const soundsOn=toggle('Sons','zephyr.sounds',true,()=>{});
+  const captionsOn=toggle('Sous-titres','zephyr.captions',true,on=>{if(!on)caption?.classList.remove('on');});
+  toggle('Réduire les animations','zephyr.reduceMotion',false,on=>{if(on)document.documentElement.dataset.motion='reduced';else delete document.documentElement.dataset.motion;});
+
+  // Spoken captions: the reply is shown under the companion while it speaks.
+  const stage=document.querySelector('.orb-stage'),caption=document.createElement('p');caption.className='voice-caption';caption.setAttribute('aria-hidden','true');stage?.append(caption);
+  let hideTimer=0;
+  new MutationObserver(()=>{
+    const state=document.body.dataset.voiceState;clearTimeout(hideTimer);
+    if(state==='speaking'&&captionsOn()){const replies=document.querySelectorAll('#messages .message.assistant p'),text=replies[replies.length-1]?.textContent.trim();
+      if(text){caption.textContent=text.length>180?text.slice(0,177)+'…':text;caption.classList.add('on');}}
+    else hideTimer=setTimeout(()=>caption.classList.remove('on'),700);
+  }).observe(document.body,{attributes:true,attributeFilter:['data-voice-state']});
+
+  // Interface sounds: a soft rising blip when listening starts, a falling one when it stops.
+  let audio=null;
+  const blip=(from,to)=>{if(!soundsOn())return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const now=audio.currentTime,osc=audio.createOscillator(),gain=audio.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(from,now);osc.frequency.exponentialRampToValueAtTime(to,now+.11);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.06,now+.02);gain.gain.exponentialRampToValueAtTime(.0001,now+.16);
+    osc.connect(gain).connect(audio.destination);osc.start(now);osc.stop(now+.18);}catch{}};
+  const mic=$('mic');if(mic){let previous=mic.getAttribute('aria-pressed');
+    new MutationObserver(()=>{const next=mic.getAttribute('aria-pressed');if(next===previous)return;previous=next;if(next==='true')blip(520,880);else blip(760,420);}).observe(mic,{attributes:true,attributeFilter:['aria-pressed']});}
+})();
