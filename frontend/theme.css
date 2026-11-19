@@ -1,0 +1,152 @@
+/* Zéphyr design system v1 — loaded last: tokens, typography, components, mobile navigation.
+   Palette: teal (identity) · warm amber (energy, "network nodes") · violet (reflection). */
+
+:root{
+  color-scheme:dark;
+  --bg:#070e14;--panel:#0d1821;--ink:#eaf3f4;--muted:#9fb3bb;--cyan:#6fe3d8;--line:#1e3140;
+  --surface-2:#132432;--accent:#6fe3d8;--accent-strong:#2fc7bd;--accent-ink:#05211f;--amber:#ffb25e;--violet:#a495ff;--danger:#ff8f7a;
+  --radius-s:10px;--radius-m:14px;--radius-l:20px;--shadow:0 10px 30px rgb(0 0 0/.35);
+  --ease:cubic-bezier(.2,.7,.2,1);
+  font-family:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+html[data-theme="day"]{
+  color-scheme:light;
+  --bg:#f3f7f8;--panel:#ffffff;--ink:#14303a;--muted:#4d6772;--cyan:#127880;--line:#d2e0e4;
+  --surface-2:#eaf3f5;--accent:#127880;--accent-strong:#0e656c;--accent-ink:#ffffff;--amber:#c76a12;--violet:#5b49d6;--danger:#b5432b;--shadow:0 10px 28px rgb(20 48 58/.10);
+}
+
+body{
+  font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  background:
+    radial-gradient(900px 480px at 78% -8%,rgb(111 227 216/.10),transparent 62%),
+    radial-gradient(720px 420px at -4% 104%,rgb(164 149 255/.08),transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+}
+html[data-theme="day"] body{
+  background:
+    radial-gradient(900px 480px at 78% -8%,rgb(18 120 128/.08),transparent 62%),
+    radial-gradient(720px 420px at -4% 104%,rgb(91 73 214/.06),transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+}
+::selection{background:rgb(111 227 216/.35)}
+.skip-link{position:fixed;left:12px;top:-60px;z-index:100;padding:10px 16px;border-radius:var(--radius-s);background:var(--accent);color:var(--accent-ink);font-weight:600;transition:top .2s var(--ease)}
+.skip-link:focus{top:12px}
+button:focus-visible,a:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:var(--radius-s)}
+
+/* ---------- Brand ---------- */
+.brand-mark{display:block;width:40px;height:40px;border-radius:12px;flex:none;box-shadow:0 6px 18px rgb(31 180 194/.35)}
+body .brand{display:flex;align-items:center;gap:12px;font-size:inherit;letter-spacing:0;font-weight:inherit}
+body .sidebar-wordmark{font-size:20px;font-weight:650;letter-spacing:-.02em;line-height:1.1}
+body .sidebar-wordmark small{display:block;font-size:12px;font-weight:450;letter-spacing:0;color:var(--muted);margin-top:3px}
+body .wordmark{display:flex;align-items:center;gap:12px;font-size:inherit;letter-spacing:0;font-weight:inherit}
+body .wordmark-text{font-size:20px;font-weight:650;letter-spacing:-.02em;line-height:1.1}
+body .wordmark-text small{display:block;font-size:12px;font-weight:450;color:var(--muted);margin-top:3px;letter-spacing:0}
+body .auth-wordmark{gap:10px;font-size:inherit;letter-spacing:0}
+body .auth-wordmark>b{font-size:20px;font-weight:650;letter-spacing:-.02em}
+.auth-wordmark img{border-radius:10px}
+
+/* ---------- Typography: no text below 12px, calm letter-spacing ---------- */
+body .eyebrow,body .tag,body .orb-label,body .message-label,body .message-label span,body .composer-foot,body .rail-nav-label,body .bottom-line,body .chat-heading .tag,body .object-kicker{font-size:12px;letter-spacing:.06em;font-family:inherit}
+body .eyebrow{color:var(--muted)}
+body .tag{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);font-weight:600;text-transform:none;letter-spacing:.02em}
+body h1{font-size:clamp(30px,3.6vw,52px);font-weight:700;letter-spacing:-.035em;line-height:1.08;margin:16px 0 12px}
+body h1 em{font-style:normal;background:linear-gradient(100deg,var(--accent),var(--violet) 70%,var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme="day"] body .intro h1 em{color:transparent}
+body .intro p{font-size:16px;line-height:1.6;color:var(--muted);max-width:46ch}
+body h2{font-size:22px;font-weight:650;letter-spacing:-.02em}
+
+/* ---------- Header and navigation ---------- */
+body header{height:76px;border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+body .connection{font-size:13px;color:var(--muted);padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 80%,transparent)}
+body .theme-toggle{min-height:44px;min-width:44px;border-radius:999px;padding:0 14px;font-size:13px;transition:background .18s var(--ease),border-color .18s var(--ease)}
+body .theme-toggle:hover{background:var(--surface-2);border-color:var(--accent)}
+body .rail{background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px)}
+body .rail-link{min-height:48px;border-radius:var(--radius-m);font-size:15px;transition:background .18s var(--ease),transform .18s var(--ease),color .18s var(--ease)}
+body .rail-link:hover:not(:disabled){background:var(--surface-2)}
+body .rail-link[aria-current="page"]{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+body .rail-link small{font-size:12px;color:var(--muted)}
+body .account-button{min-height:52px;border-radius:var(--radius-m)}
+
+/* ---------- Hero ---------- */
+body .orb-stage{background:radial-gradient(ellipse at 50% 48%,rgb(111 227 216/.10),transparent 64%)}
+html[data-theme="day"] body .orb-stage{background:radial-gradient(ellipse at 50% 48%,rgb(18 120 128/.10),transparent 64%)}
+body .status{font-size:14px;color:var(--ink);gap:10px;padding:8px 16px;border-radius:999px;background:color-mix(in srgb,var(--panel) 85%,transparent);border:1px solid var(--line);bottom:6px}
+body .status-light{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
+body .orb-label.right{font-size:12px;color:var(--muted)}
+body .bottom-line{color:var(--muted);opacity:.9}
+
+/* ---------- Voice controls: one primary action, calm secondary chips ---------- */
+body .voice-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 10px;margin-top:20px}
+body .mic{width:76px;height:76px;border-radius:50%;border:0;color:var(--accent-ink);background:linear-gradient(145deg,var(--accent),var(--accent-strong));box-shadow:0 10px 28px rgb(47 199 189/.35),inset 0 1px 0 rgb(255 255 255/.35);transition:transform .18s var(--ease),box-shadow .18s var(--ease)}
+body .mic svg{width:32px;height:32px}
+body .mic:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 14px 34px rgb(47 199 189/.45)}
+body .mic:active{transform:scale(.97)}
+body .mic.active,body .mic[aria-pressed="true"]{background:linear-gradient(145deg,var(--amber),#ff8a3d);box-shadow:0 0 0 8px rgb(255 178 94/.18),0 12px 30px rgb(255 138 61/.4);animation:mic-pulse 1.6s ease-in-out infinite}
+@keyframes mic-pulse{50%{box-shadow:0 0 0 16px rgb(255 178 94/.05),0 12px 30px rgb(255 138 61/.4)}}
+body .mic:disabled{opacity:.5}
+body .voice-actions>button:not(.mic),body .presence-switch button{min-height:44px;border-radius:999px;font-size:14px;padding:0 16px;transition:background .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease)}
+body .voice-actions>button:not(.mic):hover:not(:disabled){background:var(--surface-2);border-color:var(--accent)}
+body #mic-hint{flex-basis:100%;text-align:center;font-size:14px;color:var(--muted)}
+body .presence-switch{border-radius:999px;background:var(--panel);border-color:var(--line)}
+body .presence-switch button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:600}
+
+/* ---------- Conversation panel ---------- */
+body .conversation{border-radius:var(--radius-l);border:1px solid var(--line);background:linear-gradient(160deg,color-mix(in srgb,var(--panel) 96%,transparent),color-mix(in srgb,var(--bg) 40%,var(--panel)));box-shadow:var(--shadow)}
+html[data-theme="day"] body .conversation{background:#fff}
+body .message{border-radius:var(--radius-m)}
+body .message p{font-size:15px;line-height:1.65}
+body .message.assistant{background:var(--surface-2);border:1px solid var(--line);padding:14px 16px}
+body .message.user{background:color-mix(in srgb,var(--accent) 16%,transparent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);margin-left:auto}
+body .suggestions{display:grid;gap:10px}
+body .suggestions button{min-height:48px;border-radius:var(--radius-m);font-size:15px;text-align:left;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;transition:transform .18s var(--ease),border-color .18s var(--ease),background .18s var(--ease)}
+body .suggestions button:hover{transform:translateY(-2px);border-color:var(--accent);background:var(--surface-2)}
+body .conversation form{border-radius:var(--radius-l);transition:border-color .18s var(--ease),box-shadow .18s var(--ease)}
+body .conversation form:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+body textarea{font-size:16px;line-height:1.5}
+body #send{width:44px;height:44px;border-radius:50%;background:linear-gradient(145deg,var(--accent),var(--accent-strong));color:var(--accent-ink);border:0;transition:transform .18s var(--ease)}
+body #send:hover:not(:disabled){transform:scale(1.06)}
+body .notice{font-size:13px}
+body .sound{min-height:44px;border-radius:999px;font-size:13px}
+body .learning-launch,body .daily-session button{min-height:44px;border-radius:999px}
+body .daily-session{border-radius:var(--radius-m);border:1px solid color-mix(in srgb,var(--amber) 40%,transparent);background:color-mix(in srgb,var(--amber) 9%,transparent)}
+
+/* ---------- Dialogs ---------- */
+body .account-dialog,body dialog{border-radius:var(--radius-l)}
+body .learning-primary,body .auth-submit{min-height:48px;border-radius:var(--radius-m);font-weight:650;background:linear-gradient(145deg,var(--accent),var(--accent-strong));color:var(--accent-ink);transition:transform .18s var(--ease),box-shadow .18s var(--ease)}
+body .learning-primary:hover:not(:disabled),body .auth-submit:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 10px 24px rgb(47 199 189/.3)}
+
+/* ---------- Mobile bottom navigation ---------- */
+.tabbar{display:none}
+@media(max-width:760px){
+  body .shell{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  body .bottom-line,body .eyebrow{display:none}
+  .tabbar{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;gap:4px;padding:6px;border-radius:22px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 90%,transparent);backdrop-filter:blur(16px);box-shadow:var(--shadow)}
+  .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border:0;border-radius:16px;background:transparent;color:var(--muted);font-size:12px;font-weight:550;transition:background .18s var(--ease),color .18s var(--ease)}
+  .tabbar button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .tabbar button[aria-current="page"]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+  .tabbar button:disabled{opacity:.4}
+  body .mic{width:84px;height:84px}
+  body h1{font-size:clamp(28px,8.4vw,36px)}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+
+/* Refinements after review */
+body .eyebrow{display:none}
+body .sidebar-wordmark small{line-height:1.25}
+body .intro{margin-top:28px}
+body .tabbar button{font-family:inherit}
+body .shell>header .wordmark-text{font-size:19px!important;letter-spacing:-.02em!important;font-weight:650}
+body .shell>header .wordmark-text small{font-size:12px!important;letter-spacing:0!important}
+@media(max-width:600px){
+  body .intro p{display:none}
+  body .intro{margin-top:14px}
+  body h1{margin:12px 0 4px}
+  body .orb-stage{height:clamp(220px,34vh,300px);min-height:220px}
+  body .shell>header .wordmark-text small{display:none}
+}
+body .conversation>.notice,body .composer-foot,body .transcription-tools,body .transcription-tools label,body .transcription-tools span,body .composer-foot>span{font-size:12.5px;line-height:1.5}
+body .transcription-tools select{min-height:40px;font-size:14px;border-radius:var(--radius-s)}

@@ -260,7 +260,7 @@
     const y=1-2*(i+.5)/2100,r=Math.sqrt(1-y*y),angle=i*2.399963229728653;
     return{x:r*Math.cos(angle),y,z:r*Math.sin(angle),...restingPosition(i),position:null,size:.65+((i*.754877666)%1)*.65,spark:i%43===0,phase:i*.73,drifter:i%6===0,driftOffset:(i*.61803398875)%1};
   });
-  presence=window.ZephyrPresenceUI({stage:canvas.parentElement,vocabulary,onChange:mode=>{canvas.setAttribute('aria-label',mode==='humanoid'?'Avatar humanoïde de Zéphyr':'Nuage de points de Zéphyr.');}});
+  presence=window.ZephyrPresenceUI({stage:canvas.parentElement,vocabulary,onChange:mode=>{canvas.setAttribute('aria-label',mode==='humanoid'?'Mascotte de Zéphyr':'Nuage de points de Zéphyr.');}});
   function resize(){
     const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
     width=rect.width;height=rect.height;canvas.width=width*dpr;canvas.height=height*dpr;
