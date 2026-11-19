@@ -1,4 +1,4 @@
-from app.learning.llm_schemas import EvaluationResponse, parse_response
+from app.learning.llm_schemas import EvaluationResponse, chat_and_parse, parse_response
 
 from app.learning.exercise import Exercise
 from app.llm.openrouter import OpenRouterClient
@@ -162,9 +162,7 @@ Règles :
             },
         ]
 
-        response = await self.llm.chat(messages)
-
-        return self._parse_llm_result(response)
+        return await chat_and_parse(self.llm.chat, messages, self._parse_llm_result)
 
     def _parse_llm_result(
         self,

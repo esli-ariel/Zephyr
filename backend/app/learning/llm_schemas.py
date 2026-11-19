@@ -98,3 +98,15 @@ def parse_response(model: type[ResponseType], response: str) -> dict:
         logger.warning("Réponse IA rejetée par %s : %s", model.__name__, detail)
         # Ne pas recopier la réponse du fournisseur dans l'erreur exposée à l'API.
         raise RuntimeError("Réponse IA invalide : le format attendu n'est pas respecté.") from exc
+
+
+async def chat_and_parse(chat, messages: list[dict], parse, attempts: int = 2):
+    """Appelle le modèle puis valide sa réponse ; un format invalide, rare et aléatoire, est retenté une fois."""
+    for attempt in range(attempts):
+        response = await chat(messages)
+        try:
+            return parse(response)
+        except RuntimeError as exc:
+            if attempt == attempts - 1 or "invalide" not in str(exc):
+                raise
+            logger.warning("Nouvel essai après une réponse IA invalide (essai %d/%d)", attempt + 1, attempts)

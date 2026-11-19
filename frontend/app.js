@@ -243,10 +243,11 @@
   const canvas=$('orb'),ctx=canvas.getContext('2d');
   let width=0,height=0,lastFrame=0,rotation=0,motionTime=0,engagement=0,themeBlend=document.documentElement.dataset.theme==='day'?1:0;
   const feeling={listening:0,thinking:0,speaking:0};
-  // Resting cloud: a soft, centre-dense ellipsoid (a small galaxy) instead of a rectangular scatter.
+  // Fallback (no WebGL): the same globe as the WebGL scene, drawn with 2D points.
+  const hash=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
   function restingPosition(i){
-    const radius=Math.pow((i*.754877666)%1,.62)*1.12,azimuth=i*2.399963229728653,cosPolar=1-2*((Math.sin(i*12.9898)*43758.5453%1+1)%1),sinPolar=Math.sqrt(1-cosPolar*cosPolar);
-    return{freeX:radius*sinPolar*Math.cos(azimuth)*1.12,freeY:radius*cosPolar*.82,freeZ:radius*sinPolar*Math.sin(azimuth)*.55};
+    const u=hash(i*7.13)*2-1,a=hash(i*3.77)*Math.PI*2,q=Math.sqrt(1-u*u),halo=hash(i*5.3)<.10,radius=halo?1.05+hash(i*2.9)*.28:1+(hash(i*4.1)-.5)*.02;
+    return{freeX:q*Math.cos(a)*radius,freeY:u*radius,freeZ:q*Math.sin(a)*radius,warm:hash(i*9.7)<.12};
   }
   // Colour follows what Zéphyr is doing; at rest it takes the colour of the language being learned.
   const stateHue={idle:187,listening:168,thinking:262,speaking:32},languageHue={en:212,es:8,de:42,it:140,pt:120,fr:187,nl:25,ja:340,zh:355,ar:160,ru:225};
@@ -262,7 +263,7 @@
     const y=1-2*(i+.5)/2100,r=Math.sqrt(1-y*y),angle=i*2.399963229728653;
     return{x:r*Math.cos(angle),y,z:r*Math.sin(angle),...restingPosition(i),position:null,size:.65+((i*.754877666)%1)*.65,spark:i%43===0,phase:i*.73,drifter:i%6===0,driftOffset:(i*.61803398875)%1};
   });
-  presence=window.ZephyrPresenceUI({stage:canvas.parentElement,vocabulary,onChange:mode=>{canvas.setAttribute('aria-label',mode==='humanoid'?'Mascotte de Zéphyr':'Nuage de points de Zéphyr.');}});
+  presence=window.ZephyrPresenceUI({stage:canvas.parentElement,onChange:mode=>{canvas.setAttribute('aria-label',mode==='humanoid'?'Mascotte de Zéphyr':'Nuage de points de Zéphyr.');}});
   function resize(){
     const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
     width=rect.width;height=rect.height;canvas.width=width*dpr;canvas.height=height*dpr;
@@ -326,7 +327,7 @@
       const swirl=rotation+(quiet?0:feeling.thinking*(p.y*1.55+.16*Math.sin(motionTime*.8)));
       const cy=Math.cos(swirl),sy=Math.sin(swirl);
       const x=(p.x*cy+p.z*sy)*wobble+tangent*p.z,y=p.y*wobble+tangent*p.x,z=(p.z*cy-p.x*sy)*wobble;
-      const free={x:p.freeX+(!quiet?.10*Math.sin(motionTime*.7+p.phase):0),y:p.freeY+(!quiet?.09*Math.cos(motionTime*.5+p.phase):0),z:p.freeZ};
+      const spinCos=Math.cos(rotation*.8),spinSin=Math.sin(rotation*.8),free={x:p.freeX*spinCos+p.freeZ*spinSin+(!quiet?.012*Math.sin(motionTime*.7+p.phase):0),y:p.freeY+(!quiet?.012*Math.cos(motionTime*.5+p.phase):0),z:p.freeZ*spinCos-p.freeX*spinSin};
       const idle=free;
       const spiralAngle=p.driftOffset*Math.PI*2+motionTime*.8;
       const spiralRadius=.35+.60*((p.phase*.371)%1);
@@ -346,13 +347,13 @@
       let influence=0;
       if(pointer.strength>.01&&!quiet){const dx=px-(width/2+pointer.x*width/2),dy=py-(height/2+pointer.y*height/2),reach=base*.55,d2=dx*dx+dy*dy;
         if(d2<reach*reach){const d=Math.sqrt(d2)||1,push=(1-d/reach)**2*base*.22*pointer.strength;px+=dx/d*push;py+=dy/d*push;influence=(1-d/reach)*pointer.strength;}}
-      return{x:px,y:py,z:zz,influence,flight,tint:p.driftOffset,size:p.size,spark:p.spark,perspective};
+      return{x:px,y:py,z:zz,influence,flight,tint:p.driftOffset,size:p.size,spark:p.spark,warm:p.warm,perspective};
     }).sort((a,b)=>a.z-b.z);
     ctx.globalCompositeOperation=themeBlend<.2?'lighter':'source-over';
     for(const p of projected){
       const depth=Math.max(0,Math.min(1,(p.z+1)/2));
       const alpha=Math.min(1,.24+Math.pow(depth,1.3)*.70+volume*.12+p.influence*.22);
-      const tint=hue+p.tint*10+p.flight*10;
+      const tint=p.warm?32:hue+p.tint*10+p.flight*10;
       const lightness=(62+depth*27)*(1-themeBlend)+(23+depth*15)*themeBlend;
       const saturation=58-themeBlend*14+p.flight*8;
       const radius=(.48+depth*1.10)*p.size*p.perspective*(1+volume*.4+p.influence*.4);

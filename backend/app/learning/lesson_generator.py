@@ -1,4 +1,4 @@
-from app.learning.llm_schemas import LessonResponse, parse_response
+from app.learning.llm_schemas import LessonResponse, chat_and_parse, parse_response
 import uuid
 
 from app.learning.lesson import Lesson
@@ -102,9 +102,7 @@ Règles :
             },
         ]
 
-        response = await self.llm.chat(messages)
-
-        data = self._parse_response(response)
+        data = await chat_and_parse(self.llm.chat, messages, self._parse_response)
 
         if data["language"].casefold() != language.strip().casefold() or data["level"] != level:
             raise RuntimeError("La leçon générée ne correspond pas à la langue ou au niveau demandé.")

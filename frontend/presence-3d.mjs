@@ -25,6 +25,8 @@ export function createPresenceScene({stage,onReady,onUnavailable,count=2100}){
     const lineMaterial=new THREE.LineBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending});const lines=new THREE.LineSegments(lineGeometry,lineMaterial);lines.frustumCulled=false;scene.add(lines);return {pairs,array,colors,lineGeometry,lineMaterial,lines};};
   const coolLinks=makeLinks(linkPairs.filter(([a,b])=>!warm[a]&&!warm[b]),0x73e4df),warmLinks=makeLinks(linkPairs.filter(([a,b])=>warm[a]||warm[b]),0xff9a3c);
   let lineLevel=.5,spinAngle=0;
+  // Adaptive quality: if one frame costs too much CPU (phones), draw fewer points and refresh links every other frame.
+  let cost=0,lowQuality=false,frameNumber=0;
   // Sound rings: concentric circles that leave the globe at each syllable.
   const ringGeometry=new THREE.BufferGeometry().setFromPoints(Array.from({length:97},(_,i)=>new THREE.Vector3(Math.cos(i/96*Math.PI*2),Math.sin(i/96*Math.PI*2),0))),ringGroup=new THREE.Group(),rings=[];
   for(let k=0;k<5;k++){const material=new THREE.LineBasicMaterial({color:0xffb060,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}),line=new THREE.LineLoop(ringGeometry,material);line.visible=false;ringGroup.add(line);rings.push({line,material,age:9});}
@@ -65,7 +67,8 @@ export function createPresenceScene({stage,onReady,onUnavailable,count=2100}){
       const halfHeight=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.position.z,wx=pointer.x*halfHeight*camera.aspect,wy=-pointer.y*halfHeight;
       if(!frame.quiet)spinAngle+=frame.delta*(frame.state==='thinking'?.3:frame.state==='speaking'?.2:.14);
       const spin=frame.quiet?.6:spinAngle,spinCos=Math.cos(spin),spinSin=Math.sin(spin),tiltCos=Math.cos(.32),tiltSin=Math.sin(.32);
-      for(let i=0;i<count;i++){
+      const started=performance.now(),active=lowQuality?1300:count;frameNumber++;geometry.setDrawRange(0,active);
+      for(let i=0;i<active;i++){
         const index=i*3,y=1-2*(i+.5)/count,r=Math.sqrt(1-y*y),angle=i*2.399963229728653,phase=i*.73;
         const rx=rest[index]*spinCos+rest[index+2]*spinSin,rz=rest[index+2]*spinCos-rest[index]*spinSin,ry=rest[index+1]*tiltCos-rz*tiltSin,rzz=rest[index+1]*tiltSin+rz*tiltCos;
         const freeX=rx+(frame.quiet?0:Math.sin(frame.time*.7+phase)*.012),freeY=ry+(frame.quiet?0:Math.cos(frame.time*.5+phase)*.012),freeZ=rzz;
@@ -89,7 +92,7 @@ export function createPresenceScene({stage,onReady,onUnavailable,count=2100}){
       for(let w=waves.length-1;w>=0;w--){const wave=waves[w],elapsed=frame.time-wave.t0;if(elapsed>4.2||elapsed<0){waves.splice(w,1);continue;}const front=elapsed*13,fade=1-elapsed/4.2;for(const n of linkedNodes){const d=wave.dist[n];if(d<0)continue;const a=front-d;if(a>=0)glow[n]=Math.max(glow[n],Math.exp(-a*.2)*fade*(a<1.5?1.35:1));}}
       geometry.attributes.aGlow.needsUpdate=true;
       const tintCool=new THREE.Color().copy(coolColor),tintWarm=new THREE.Color(warmColor);if(!day)tintCool.offsetHSL(0,0,-.12);
-      for(const set of [coolLinks,warmLinks]){
+      for(const set of (lowQuality&&frameNumber%2?[]:[coolLinks,warmLinks])){
         const tint=set===coolLinks?tintCool:tintWarm,out=set.array,col=set.colors;set.lineMaterial.blending=day?THREE.NormalBlending:THREE.AdditiveBlending;
         set.pairs.forEach(([a,b],k)=>{const o=k*6;out[o]=positions[a*3];out[o+1]=positions[a*3+1];out[o+2]=positions[a*3+2];out[o+3]=positions[b*3];out[o+4]=positions[b*3+1];out[o+5]=positions[b*3+2];
           const level=Math.min(1.4,lineLevel*(set===warmLinks?1.15:1)+Math.max(glow[a],glow[b])*1.1);
@@ -107,6 +110,7 @@ export function createPresenceScene({stage,onReady,onUnavailable,count=2100}){
         const a=p.from*3,b=p.to*3,o=k*3;pulsePositions[o]=positions[a]+(positions[b]-positions[a])*p.t;pulsePositions[o+1]=positions[a+1]+(positions[b+1]-positions[a+1])*p.t;pulsePositions[o+2]=positions[a+2]+(positions[b+2]-positions[a+2])*p.t;
         pulseAlpha[k]=Math.sin(Math.PI*p.t);
       });
+      cost+=(performance.now()-started-cost)*.05;if(!lowQuality&&cost>9&&frameNumber>90)lowQuality=true;
       pulseGeometry.attributes.position.needsUpdate=true;pulseGeometry.attributes.aAlpha.needsUpdate=true;
       pulseMaterial.blending=day?THREE.NormalBlending:THREE.AdditiveBlending;pulseMaterial.uniforms.uLevel.value=frame.quiet||frame.state==='thinking'?0:frame.state==='speaking'?1+frame.volume:.8;
       pulseMaterial.uniforms.uColor.value.copy(coolColor);pulseMaterial.uniforms.uWarm.value.set(warmColor);

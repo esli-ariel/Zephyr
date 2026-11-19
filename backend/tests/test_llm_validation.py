@@ -168,3 +168,57 @@ async def test_openrouter_transport_and_response_errors(monkeypatch, mode):
         with pytest.raises(RuntimeError) as error:
             await ORIGINAL_CHAT(client, [])
         assert "private upstream detail" not in str(error.value)
+
+
+def test_chat_and_parse_retries_once_after_an_invalid_ai_format():
+    import asyncio
+    from app.learning.llm_schemas import chat_and_parse
+
+    calls = []
+
+    async def chat(messages):
+        calls.append(1)
+        return "mal formé" if len(calls) == 1 else "bien formé"
+
+    def parse(response):
+        if response != "bien formé":
+            raise RuntimeError("Réponse IA invalide : le format attendu n'est pas respecté.")
+        return {"ok": True}
+
+    assert asyncio.run(chat_and_parse(chat, [], parse)) == {"ok": True}
+    assert len(calls) == 2
+
+
+def test_chat_and_parse_does_not_retry_other_errors():
+    import asyncio
+    import pytest
+    from app.learning.llm_schemas import chat_and_parse
+
+    calls = []
+
+    async def chat(messages):
+        calls.append(1)
+        return "x"
+
+    def parse(response):
+        raise RuntimeError("La leçon ne correspond pas à la langue demandée.")
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(chat_and_parse(chat, [], parse))
+    assert len(calls) == 1
+
+
+def test_chat_and_parse_gives_up_after_two_invalid_answers():
+    import asyncio
+    import pytest
+    from app.learning.llm_schemas import EvaluationResponse, chat_and_parse, parse_response
+
+    calls = []
+
+    async def chat(messages):
+        calls.append(1)
+        return "toujours invalide"
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(chat_and_parse(chat, [], lambda r: parse_response(EvaluationResponse, r)))
+    assert len(calls) == 2

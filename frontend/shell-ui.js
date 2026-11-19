@@ -99,16 +99,12 @@
   const more=$('more-menu');
 
   // Streak: days on which a message was sent from this device (kept locally, never uploaded).
-  const dayKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  const {dayKey,compute}=window.ZephyrStreak;
   const days=()=>{try{return new Set(JSON.parse(read('zephyr.days','[]')));}catch{return new Set();}};
   const chip=document.createElement('div');chip.className='streak';chip.hidden=true;
   const tools=document.querySelector('.header-tools');if(tools)tools.prepend(chip);
   function renderStreak(){
-    const set=days(),today=new Date();let streak=0;const cursor=new Date(today);
-    if(!set.has(dayKey(cursor)))cursor.setDate(cursor.getDate()-1);
-    while(set.has(dayKey(cursor))){streak++;cursor.setDate(cursor.getDate()-1);}
-    const week=Array.from({length:7},(_,i)=>{const d=new Date(today);d.setDate(today.getDate()-6+i);return set.has(dayKey(d));});
-    const done=week.filter(Boolean).length;
+    const set=days(),{streak,week,done}=compute(set);
     chip.hidden=!set.size;chip.title=`${streak} jour${streak>1?'s':''} d’affilée · ${done}/7 jours cette semaine (sur cet appareil)`;
     chip.innerHTML=`<span aria-hidden="true">🔥</span><span>${streak} jour${streak>1?'s':''}</span><span class="streak-dots" aria-hidden="true">${week.map(on=>`<i class="${on?'on':''}"></i>`).join('')}</span>`;
     chip.setAttribute('aria-label',chip.title);

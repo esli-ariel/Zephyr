@@ -1,6 +1,6 @@
 import uuid
 
-from app.learning.llm_schemas import ExerciseBatch, parse_response
+from app.learning.llm_schemas import ExerciseBatch, chat_and_parse, parse_response
 
 from app.learning.exercise import Exercise
 from app.llm.openrouter import OpenRouterClient
@@ -124,9 +124,7 @@ Règles :
             },
         ]
 
-        response = await self.llm.chat(messages)
-
-        data = self._parse_response(response)
+        data = await chat_and_parse(self.llm.chat, messages, self._parse_response)
 
         if len(data["exercises"]) != count:
             raise RuntimeError("Le nombre d'exercices générés ne correspond pas à la demande.")
