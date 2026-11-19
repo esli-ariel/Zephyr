@@ -17,10 +17,8 @@
   const stored = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const save = (key, value) => { try { localStorage.setItem(key,value); } catch {} };
   const vocabulary=window.ZephyrVocabulary;
-  const objectDeck=vocabulary.createShuffleBag(vocabulary.objects.map((_,index)=>index));
   let objectLanguage=vocabulary.resolveLanguage(stored('zephyr.objectLanguage'))||'en';
-  let unknownLanguage='',profileEpoch=0,idleTime=0,currentShapeIndex=objectDeck.next(),lastObjectCycle=0;
-  let captionKey='',shapeSettledTime=0,lastGeometryShape=-1;
+  let unknownLanguage='',profileEpoch=0;
   function applyProfile(profile){
     profileEpoch++;profilePage?.updateSidebar(profile);
     const code=vocabulary.resolveLanguage(profile.target_language);
@@ -47,7 +45,7 @@
   $('theme-toggle').addEventListener('click',()=>setTheme(document.documentElement.dataset.theme==='day'?'night':'day',true));
   systemTheme.addEventListener('change',event=>{if(!stored('zephyr.theme'))setTheme(event.matches?'day':'night');});
   function notice(text,error=false){ui.notice.textContent=text;ui.notice.classList.toggle('error',error);}
-  function state(next){if(mode!=='idle'&&next==='idle')idleTime=0;mode=next;document.body.dataset.voiceState=next;companion?.updateState(next);ui.status.textContent={idle:'Prêt à vous écouter',listening:'Je vous écoute…',thinking:'Zéphyr prépare sa réponse…',speaking:'Zéphyr vous répond…'}[next];$('activity').textContent={idle:'EN VEILLE',listening:'ÉCOUTE ACTIVE',thinking:'RÉFLEXION',speaking:'TRANSMISSION'}[next];controls();if(next==='idle')voiceLoop?.schedule();}
+  function state(next){mode=next;document.body.dataset.voiceState=next;companion?.updateState(next);ui.status.textContent={idle:'Prêt à vous écouter',listening:'Je vous écoute…',thinking:'Zéphyr prépare sa réponse…',speaking:'Zéphyr vous répond…'}[next];$('activity').textContent={idle:'EN VEILLE',listening:'ÉCOUTE ACTIVE',thinking:'RÉFLEXION',speaking:'TRANSMISSION'}[next];controls();if(next==='idle')voiceLoop?.schedule();}
   function controls(){
     $('continuous-voice').disabled=(!ready||!recognitionType||voiceSettingsOpen)&&!voiceLoop?.enabled;
     $('open-learning').disabled=!ready||busy||starting;
@@ -248,6 +246,10 @@
     const radius=Math.pow((i*.754877666)%1,.62)*1.12,azimuth=i*2.399963229728653,cosPolar=1-2*((Math.sin(i*12.9898)*43758.5453%1+1)%1),sinPolar=Math.sqrt(1-cosPolar*cosPolar);
     return{freeX:radius*sinPolar*Math.cos(azimuth)*1.12,freeY:radius*cosPolar*.82,freeZ:radius*sinPolar*Math.sin(azimuth)*.55};
   }
+  // Colour follows what Zéphyr is doing; at rest it takes the colour of the language being learned.
+  const stateHue={idle:187,listening:168,thinking:262,speaking:32},languageHue={en:212,es:8,de:42,it:140,pt:120,fr:187,nl:25,ja:340,zh:355,ar:160,ru:225};
+  let hueNow=187;
+  const hueStep=(from,to,amount)=>{let d=((to-from+540)%360)-180;return (from+d*amount+360)%360;};
   const pointer={x:0,y:0,strength:0,target:0};
   canvas.addEventListener('pointermove',event=>{const r=canvas.getBoundingClientRect();pointer.x=(event.clientX-r.left)/r.width*2-1;pointer.y=(event.clientY-r.top)/r.height*2-1;pointer.target=1;});
   canvas.addEventListener('pointerleave',()=>{pointer.target=0;});
@@ -258,19 +260,7 @@
     const y=1-2*(i+.5)/2100,r=Math.sqrt(1-y*y),angle=i*2.399963229728653;
     return{x:r*Math.cos(angle),y,z:r*Math.sin(angle),...restingPosition(i),position:null,size:.65+((i*.754877666)%1)*.65,spark:i%43===0,phase:i*.73,drifter:i%6===0,driftOffset:(i*.61803398875)%1};
   });
-  const shapeCache=new Map();
-  function fallbackShape(index){if(!shapeCache.has(index)){shapeCache.set(index,vocabulary.buildGeometry(vocabulary.objects[index].id,points.length));if(shapeCache.size>4)shapeCache.delete(shapeCache.keys().next().value);}return shapeCache.get(index);}
-  presence=window.ZephyrPresenceUI({stage:canvas.parentElement,vocabulary,onChange:()=>{idleTime=0;lastObjectCycle=0;captionKey='';$('object-caption').hidden=true;}});
-  function caption(show,index){
-    if(presence?.mode==='humanoid'){if(captionKey!=='humanoid'){$('object-caption').hidden=true;canvas.setAttribute('aria-label','Avatar humanoïde de Zéphyr');captionKey='humanoid';}return;}
-    const item=vocabulary.objects[index],key=[show,index,objectLanguage,unknownLanguage].join('|');if(key===captionKey)return;captionKey=key;
-    $('object-caption').hidden=!show;
-    $('object-french').textContent=item.fr;
-    $('object-word').textContent=objectLanguage?item.words[objectLanguage]:'—';
-    $('object-word').lang=objectLanguage||'fr';
-    $('object-language').textContent=objectLanguage?vocabulary.languages[objectLanguage].name:'Traduction indisponible : '+unknownLanguage;
-    canvas.setAttribute('aria-label',show?item.fr+(objectLanguage?' : '+item.words[objectLanguage]:'. Traduction indisponible : '+unknownLanguage)+'. Objet en trois dimensions.':'Nuage de points de Zéphyr.');
-  }
+  presence=window.ZephyrPresenceUI({stage:canvas.parentElement,vocabulary,onChange:mode=>{canvas.setAttribute('aria-label',mode==='humanoid'?'Avatar humanoïde de Zéphyr':'Nuage de points de Zéphyr.');}});
   function resize(){
     const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
     width=rect.width;height=rect.height;canvas.width=width*dpr;canvas.height=height*dpr;
@@ -294,29 +284,18 @@
     const quiet=reducedMotion.matches;
     themeBlend+=((document.documentElement.dataset.theme==='day'?1:0)-themeBlend)*(quiet?1:.045);
     if(!quiet){rotation+=delta*(.10+engagement*.10+feeling.thinking*.55+feeling.speaking*.14+volume*.18);motionTime+=delta;}
-    if(mode==='idle'){if(presence.mode==='points')idleTime=quiet?9:idleTime+delta;}else{idleTime=0;lastObjectCycle=0;}
-    const cycle=Math.floor(idleTime/20);if(!quiet&&cycle>lastObjectCycle){currentShapeIndex=objectDeck.next();lastObjectCycle=cycle;}
-    const phase=idleTime%20;
-    const form=quiet?1:phase<5?0:phase<8?(phase-5)/3:phase<16?1:1-(phase-16)/4;
-    const smoothForm=form*form*(3-2*form);
     const activeWeight=Math.min(1,feeling.speaking+feeling.thinking+feeling.listening);
-    if(lastGeometryShape!==currentShapeIndex||mode!=='idle'||smoothForm<.98||activeWeight>=.03)shapeSettledTime=0;
-    else shapeSettledTime+=delta;
-    lastGeometryShape=currentShapeIndex;
-    const objectClarity=smoothForm*(1-activeWeight);
-    const showCaption=mode==='idle'&&smoothForm>.98&&activeWeight<.03&&(quiet||shapeSettledTime>.7);
-    caption(showCaption,currentShapeIndex);
-    document.body.dataset.pointScene=presence.mode==='humanoid'?'humanoid':mode==='idle'?(showCaption?'object':'wandering'):mode;
+    document.body.dataset.pointScene=presence.mode==='humanoid'?'humanoid':mode==='idle'?'wandering':mode;
     pointer.strength+=(pointer.target-pointer.strength)*(quiet?1:.12);
+    hueNow=hueStep(hueNow,mode==='idle'?(languageHue[objectLanguage]??187):(stateHue[mode]??187),quiet?1:.05);
     const pulse=0,pulseAge=10;
-    if(presence.render({width,height,delta,time:motionTime,theme:themeBlend,quiet,state:mode,volume,form:smoothForm,objectId:vocabulary.objects[currentShapeIndex].id,pulse:0,pointer:{x:pointer.x,y:pointer.y,strength:pointer.strength}}))return;
-    const model=fallbackShape(currentShapeIndex);
+    if(presence.render({width,height,delta,time:motionTime,theme:themeBlend,quiet,state:mode,volume,form:0,pulse:0,hue:hueNow,pointer:{x:pointer.x,y:pointer.y,strength:pointer.strength}}))return;
     const base=Math.min(width*(.32+engagement*.035),height*.34,154+engagement*65)*(.84+.16*engagement);
     const amp=quiet?volume*.018:.018+engagement*.025+feeling.listening*.07+feeling.speaking*.10+volume*.23;
     const breath=quiet?1:1+.025*Math.sin(motionTime*1.5)+feeling.speaking*(.035+volume*.10);
     const tilt=quiet?.15:.15+Math.sin(motionTime*.65)*(.04+engagement*.13);
     ctx.clearRect(0,0,width,height);
-    const hue=187+(1-themeBlend)*12+Math.sin(motionTime*.19)*8+feeling.thinking*34+feeling.speaking*7;
+    const hue=hueNow+Math.sin(motionTime*.19)*8;
     // Two radial gradients give depth without a blur filter on all 2 100 points.
     const auraRadius=base*(1.85+volume*.18);
     const aura=ctx.createRadialGradient(width/2,height/2,base*.20,width/2,height/2,auraRadius);
@@ -346,13 +325,7 @@
       const cy=Math.cos(swirl),sy=Math.sin(swirl);
       const x=(p.x*cy+p.z*sy)*wobble+tangent*p.z,y=p.y*wobble+tangent*p.x,z=(p.z*cy-p.x*sy)*wobble;
       const free={x:p.freeX+(!quiet?.10*Math.sin(motionTime*.7+p.phase):0),y:p.freeY+(!quiet?.09*Math.cos(motionTime*.5+p.phase):0),z:p.freeZ};
-      const modelPoint=model[index];
-      const objectYaw=quiet?.45:Math.sin(motionTime*.18)*.65-.20;
-      const objectPitch=quiet?-.16:-.16+Math.sin(motionTime*.25)*.10;
-      const ox=modelPoint.x*Math.cos(objectYaw)+modelPoint.z*Math.sin(objectYaw);
-      const oz=modelPoint.z*Math.cos(objectYaw)-modelPoint.x*Math.sin(objectYaw);
-      const shape={x:ox,y:modelPoint.y*Math.cos(objectPitch)-oz*Math.sin(objectPitch),z:modelPoint.y*Math.sin(objectPitch)+oz*Math.cos(objectPitch)};
-      const idle={x:free.x*(1-smoothForm)+shape.x*smoothForm,y:free.y*(1-smoothForm)+shape.y*smoothForm,z:free.z*(1-smoothForm)+shape.z*smoothForm};
+      const idle=free;
       const spiralAngle=p.driftOffset*Math.PI*2+motionTime*.8;
       const spiralRadius=.35+.60*((p.phase*.371)%1);
       const thinkingTarget={x:Math.cos(spiralAngle)*spiralRadius,y:Math.sin(spiralAngle)*spiralRadius*.72,z:Math.sin(p.phase+motionTime)*.3};
@@ -376,11 +349,11 @@
     ctx.globalCompositeOperation=themeBlend<.2?'lighter':'source-over';
     for(const p of projected){
       const depth=Math.max(0,Math.min(1,(p.z+1)/2));
-      const alpha=Math.min(1,.24+Math.pow(depth,1.3)*.70+volume*.12+p.influence*.22+objectClarity*.22);
+      const alpha=Math.min(1,.24+Math.pow(depth,1.3)*.70+volume*.12+p.influence*.22);
       const tint=hue+p.tint*10+p.flight*10;
-      const lightness=(62+depth*27+objectClarity*5)*(1-themeBlend)+(23+depth*15)*themeBlend;
+      const lightness=(62+depth*27)*(1-themeBlend)+(23+depth*15)*themeBlend;
       const saturation=58-themeBlend*14+p.flight*8;
-      const radius=(.48+depth*1.10)*p.size*p.perspective*(1+volume*.4+p.influence*.4+objectClarity*.18);
+      const radius=(.48+depth*1.10)*p.size*p.perspective*(1+volume*.4+p.influence*.4);
       if(p.spark&&depth>.6){
         ctx.fillStyle=`hsla(${tint},70%,${65-themeBlend*25}%,${alpha*(.22-themeBlend*.15)})`;
         ctx.beginPath();ctx.arc(p.x,p.y,radius*3.5,0,Math.PI*2);ctx.fill();

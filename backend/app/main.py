@@ -1034,7 +1034,16 @@ async def today_session(agent: Agent, utc_offset_minutes: int = Query(default=0,
 
 
 # Same-origin local interface; / and the existing API contract remain available.
-app.mount("/ui", StaticFiles(
+class RevalidatingStaticFiles(StaticFiles):
+    """Les fichiers de l'interface sont revalidés à chaque chargement : pas de version périmée en cache."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/ui", RevalidatingStaticFiles(
     directory=Path(__file__).resolve().parents[2] / "frontend",
     html=True,
 ), name="interface")

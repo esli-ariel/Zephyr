@@ -51,14 +51,22 @@ export function createHumanoid(){
   const ringMaterial=new THREE.LineBasicMaterial({color:0x73e4df,transparent:true,opacity:.22,depthWrite:false});materials.push(ringMaterial);
   for(const radius of [.55,.70])line(group,Array.from({length:65},(_,i)=>{const a=i/64*Math.PI*2;return [Math.cos(a)*radius,-1.14,Math.sin(a)*radius*.60];}),ringMaterial,true);
   group.userData.design='holographic-humanoid';
-  return {group,update({time,volume,state,quiet,day}){
+  const gaze={x:0,y:0};
+  return {group,update({time,volume,state,quiet,day,hue=187,pointer={x:0,y:0,strength:0}}){
     const blink=quiet?0:time%5.4<.18?Math.sin(time%5.4/.18*Math.PI):0;
     eyes.forEach(eye=>eye.scale.y=1-blink*.93);
     lowerLip.scale.y=state==='speaking'?1+(quiet?.5:volume*2):1;
-    head.rotation.y=quiet?-.10:Math.sin(time*.32)*.10-.10;
-    head.rotation.z=quiet?0:state==='thinking'?-.04:Math.sin(time*.5)*.008;
+    // The gaze follows the pointer, eased; a short nod greets the visitor, and the head tilts to listen.
+    const follow=quiet?0:pointer.strength;
+    gaze.x+=(pointer.x*follow-gaze.x)*.08;gaze.y+=(pointer.y*follow-gaze.y)*.08;
+    const nod=quiet||time>2.4?0:Math.sin(time/2.4*Math.PI*2)*.07*(1-time/2.4);
+    head.rotation.y=(quiet?-.10:Math.sin(time*.32)*.10-.10)+gaze.x*.30;
+    head.rotation.x=gaze.y*.18+nod;
+    head.rotation.z=quiet?0:state==='thinking'?-.04:state==='listening'?.06:Math.sin(time*.5)*.008;
+    eyes.forEach((eye,index)=>{eye.position.x=(index?1:-1)*.151+gaze.x*.012;eye.position.y=.53-gaze.y*.01;});
     group.position.y=.035+(quiet?0:Math.sin(time*1.4)*.01);
-    for(const material of materials){material.color.set(day?'#14636c':'#73e4df');material.blending=day?THREE.NormalBlending:THREE.AdditiveBlending;}
+    group.scale.setScalar(quiet?1:1+Math.sin(time*1.1)*.006);
+    for(const material of materials){material.color.setHSL(hue/360,day?.7:.65,day?.25:.66);material.blending=day?THREE.NormalBlending:THREE.AdditiveBlending;}
     ink.opacity=day?.85:.75;grid.opacity=day?.12:.075;dots.opacity=day?.7:.60;glass.opacity=day?.035:.045;
   },dispose(){geometries.forEach(item=>item.dispose());materials.forEach(item=>item.dispose());}};
 }
