@@ -55,18 +55,25 @@ export function createHumanoid(){
   return {group,update({time,volume,state,quiet,day,hue=187,pointer={x:0,y:0,strength:0}}){
     const blink=quiet?0:time%5.4<.18?Math.sin(time%5.4/.18*Math.PI):0;
     eyes.forEach(eye=>eye.scale.y=1-blink*.93);
-    lowerLip.scale.y=state==='speaking'?1+(quiet?.5:volume*2):1;
+    lowerLip.scale.y=state==='speaking'?1+(quiet?.5:volume*3.6):state==='listening'?1.15:1;
+    lowerLip.scale.x=state==='speaking'&&!quiet?1-volume*.18:1;
     // The gaze follows the pointer, eased; a short nod greets the visitor, and the head tilts to listen.
     const follow=quiet?0:pointer.strength;
     gaze.x+=(pointer.x*follow-gaze.x)*.08;gaze.y+=(pointer.y*follow-gaze.y)*.08;
     const nod=quiet||time>2.4?0:Math.sin(time/2.4*Math.PI*2)*.07*(1-time/2.4);
-    head.rotation.y=(quiet?-.10:Math.sin(time*.32)*.10-.10)+gaze.x*.30;
-    head.rotation.x=gaze.y*.18+nod;
-    head.rotation.z=quiet?0:state==='thinking'?-.04:state==='listening'?.06:Math.sin(time*.5)*.008;
-    eyes.forEach((eye,index)=>{eye.position.x=(index?1:-1)*.151+gaze.x*.012;eye.position.y=.53-gaze.y*.01;});
-    group.position.y=.035+(quiet?0:Math.sin(time*1.4)*.01);
-    group.scale.setScalar(quiet?1:1+Math.sin(time*1.1)*.006);
-    for(const material of materials){material.color.setHSL(hue/360,day?.7:.65,day?.25:.66);material.blending=day?THREE.NormalBlending:THREE.AdditiveBlending;}
-    ink.opacity=day?.85:.75;grid.opacity=day?.12:.075;dots.opacity=day?.7:.60;glass.opacity=day?.035:.045;
+    // Alive at rest (slow sway, small glances), expressive when speaking, attentive when listening, wandering gaze when thinking.
+    const sway=quiet?0:Math.sin(time*.45)*.16+Math.sin(time*1.1)*.04,talk=state==='speaking'&&!quiet?volume:0;
+    const glance=quiet?0:state==='thinking'?Math.sin(time*1.7)*.35:Math.sin(time*.9)*Math.sin(time*.37)*.12;
+    head.rotation.y=-.10+sway+gaze.x*.45+(state==='thinking'?-.18:0);
+    head.rotation.x=gaze.y*.25+nod+(quiet?0:state==='listening'?.10:state==='thinking'?-.12:0)+talk*(Math.sin(time*7.5)*.05-.03);
+    head.rotation.z=quiet?0:state==='thinking'?-.10+Math.sin(time*.8)*.03:state==='listening'?.12+Math.sin(time*1.6)*.015:Math.sin(time*.5)*.03+talk*Math.sin(time*5)*.03;
+    group.rotation.y=quiet?0:Math.sin(time*.3)*.08+gaze.x*.10;
+    eyes.forEach((eye,index)=>{eye.position.x=(index?1:-1)*.151+(gaze.x*.02+glance*.03);eye.position.y=.53-gaze.y*.014+(state==='thinking'&&!quiet?.012:0)+(state==='listening'&&!quiet?.006:0);});
+    group.position.y=.035+(quiet?0:Math.sin(time*1.4)*.018+talk*.012);
+    group.scale.setScalar(quiet?1:1+Math.sin(time*1.1)*.012+talk*.02);
+    for(const material of materials){material.color.setHSL(hue/360,day?.7:.9,day?.25:.5);material.blending=day?THREE.NormalBlending:THREE.AdditiveBlending;}
+    // The hologram glows with the voice and shimmers softly; listening brightens the outline.
+    const glowPulse=quiet?0:talk*.25+(state==='listening'?.12:0)+Math.sin(time*2.2)*.04;
+    ink.opacity=Math.min(1,(day?.85:.75)+glowPulse);grid.opacity=(day?.12:.04)+glowPulse*.2;dots.opacity=Math.min(1,(day?.7:.42)+glowPulse+(quiet?0:Math.sin(time*3.1)*.06));glass.opacity=(day?.035:.03)+glowPulse*.05;dots.size=.012+talk*.006;
   },dispose(){geometries.forEach(item=>item.dispose());materials.forEach(item=>item.dispose());}};
 }

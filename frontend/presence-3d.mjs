@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three/three.module.js';
-import {createHumanoid} from './humanoid.mjs?v=0.9.8-orb';
+import {createHumanoid} from './humanoid.mjs?v=0.9.11-orb';
 
 export function createPresenceScene({stage,onReady,onUnavailable,count=2100}){
   const canvas=document.createElement('canvas');canvas.className='presence-webgl';canvas.setAttribute('aria-hidden','true');
@@ -56,7 +56,7 @@ export function createPresenceScene({stage,onReady,onUnavailable,count=2100}){
     const hue=frame.hue??187,pointer=frame.pointer||{x:0,y:0,strength:0};
     if(human){avatar.update({time:frame.time,volume:frame.volume,state:frame.state,quiet:frame.quiet,day,hue,pointer});}
     else{
-      material.uniforms.uOpacity.value=.82;material.uniforms.uSize.value=15;
+      material.uniforms.uOpacity.value=1;material.uniforms.uSize.value=19;
       material.blending=day?THREE.NormalBlending:THREE.AdditiveBlending;material.uniforms.uColor.value.setHSL((hue+Math.sin(frame.time*.19)*8)/360,.88,day?.36:.60);
       const halfHeight=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.position.z,wx=pointer.x*halfHeight*camera.aspect,wy=-pointer.y*halfHeight;
       if(!frame.quiet)spinAngle+=frame.delta*(frame.state==='thinking'?1.1:frame.state==='speaking'?.24:.14);
@@ -68,16 +68,23 @@ export function createPresenceScene({stage,onReady,onUnavailable,count=2100}){
         let x=freeX,yy=freeY,z=freeZ;
         if(frame.state==='listening'){x=freeX*.85;yy=freeY*.85+(frame.quiet?0:Math.sin(y*10-frame.time*4)*frame.volume*.20);z=freeZ;}
         else if(frame.state==='speaking'){
-          const spin=angle+frame.time*.24,wave=frame.quiet?1:1+frame.volume*.17+Math.sin(y*7+frame.time*4.3)*.055,flight=!frame.quiet&&i%6===0?Math.sin(frame.time*.8+phase)*.12:0;
-          x=r*Math.cos(spin)*(wave+flight);yy=y*wave;z=r*Math.sin(spin)*(wave+flight);
+          // The voice ripples over the globe: bands follow the volume and a shock ring sweeps from pole to pole.
+          const len=Math.hypot(freeX,freeY,freeZ)||1,ny=freeY/len,v=frame.quiet?.3:frame.volume,band=Math.sin(ny*7-frame.time*6.5)*.5+.5,front=((frame.time*.7)%1)*2-1,shock=Math.exp(-((ny-front)**2)/.03);
+          const push=1+v*.14+(frame.quiet?0:band*v*.16+shock*(.05+v*.22))+(len>1.04?v*.35:0);
+          x=freeX*push;yy=freeY*push;z=freeZ*push;
         }else if(frame.state==='thinking'){
-          const breathe=frame.quiet?1:1+Math.sin(frame.time*3.2+freeY*2.5)*.035-.03;x=freeX*breathe;yy=freeY*breathe;z=freeZ*breathe;}
+          // A dense core spins while a few points orbit it on three tilted rings.
+          if(i%4===0){
+            const ring=(i>>2)%3,a=frame.time*(1.4+ring*.5)+i*.37,rr=.98+ring*.09,tilt=[.15,1.0,-1.0][ring],roll=[.3,.2,-.45][ring];
+            const x1=Math.cos(a)*rr,z1=Math.sin(a)*rr,y2=-z1*Math.sin(tilt),z2=z1*Math.cos(tilt);x=x1*Math.cos(roll)-y2*Math.sin(roll);yy=x1*Math.sin(roll)+y2*Math.cos(roll);z=z2;
+          }else{const core=frame.quiet?.5:.5+Math.sin(frame.time*3+freeY*3)*.03;x=freeX*core;yy=freeY*core;z=freeZ*core;}
+        }
         if(pointer.strength>.01&&!frame.quiet){const dx=x-wx,dy=yy-wy,d=Math.hypot(dx,dy)||1;if(d<.7){const push=(1-d/.7)**2*.28*pointer.strength;x+=dx/d*push;yy+=dy/d*push;}}
         const pulse=frame.quiet?0:frame.pulse*.10;x*=1+pulse;yy*=1+pulse;z*=1+pulse;
         const ease=first||frame.quiet?1:1-Math.exp(-frame.delta*(frame.state==='speaking'?8:4.8));positions[index]+=(x-positions[index])*ease;positions[index+1]+=(yy-positions[index+1])*ease;positions[index+2]+=(z-positions[index+2])*ease;
       }
       geometry.attributes.position.needsUpdate=true;first=false;
-      const target=frame.state==='thinking'?.85:frame.state==='listening'?.3:.5;lineLevel+=(target-lineLevel)*(frame.quiet?1:Math.min(1,frame.delta*3));
+      const target=frame.state==='thinking'?0:frame.state==='listening'?.1:frame.state==='speaking'?.16+frame.volume*.3:.17;lineLevel+=(target-lineLevel)*(frame.quiet?1:Math.min(1,frame.delta*3));
       const coolColor=material.uniforms.uColor.value,warmColor=day?0xd9741c:0xff9a3c;
       for(const set of [coolLinks,warmLinks]){
         set.lineMaterial.blending=day?THREE.NormalBlending:THREE.AdditiveBlending;set.lineMaterial.opacity=lineLevel*(day?1.1:1)*(set===warmLinks?1.15:1);
@@ -85,13 +92,13 @@ export function createPresenceScene({stage,onReady,onUnavailable,count=2100}){
         set.lineGeometry.attributes.position.needsUpdate=true;
       }
       pulses.forEach((p,k)=>{
-        p.t+=frame.quiet?0:frame.delta*p.speed*(frame.state==='thinking'?3.2:1);
+        p.t+=frame.quiet?0:frame.delta*p.speed*(frame.state==='speaking'?1+frame.volume*2:1);
         if(p.t>=1){const options=neighbours.get(p.to),next=options.filter(n=>n!==p.from);p.from=p.to;p.to=(next.length?next:options)[Math.floor(Math.random()*(next.length||options.length))];p.t=0;}
         const a=p.from*3,b=p.to*3,o=k*3;pulsePositions[o]=positions[a]+(positions[b]-positions[a])*p.t;pulsePositions[o+1]=positions[a+1]+(positions[b+1]-positions[a+1])*p.t;pulsePositions[o+2]=positions[a+2]+(positions[b+2]-positions[a+2])*p.t;
         pulseAlpha[k]=Math.sin(Math.PI*p.t);
       });
       pulseGeometry.attributes.position.needsUpdate=true;pulseGeometry.attributes.aAlpha.needsUpdate=true;
-      pulseMaterial.blending=day?THREE.NormalBlending:THREE.AdditiveBlending;pulseMaterial.uniforms.uLevel.value=frame.quiet?0:frame.state==='thinking'?1.4:Math.min(1,lineLevel/.4);
+      pulseMaterial.blending=day?THREE.NormalBlending:THREE.AdditiveBlending;pulseMaterial.uniforms.uLevel.value=frame.quiet||frame.state==='thinking'?0:frame.state==='speaking'?1+frame.volume:.8;
       pulseMaterial.uniforms.uColor.value.copy(coolColor);pulseMaterial.uniforms.uWarm.value.set(warmColor);
       coolLinks.lineMaterial.color.copy(coolColor);if(!day)coolLinks.lineMaterial.color.offsetHSL(0,0,-.12);warmLinks.lineMaterial.color.set(warmColor);
     }
