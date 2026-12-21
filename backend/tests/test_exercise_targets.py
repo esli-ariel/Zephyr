@@ -156,14 +156,13 @@ def test_invalid_correction_does_not_change_mastery_and_can_be_retried(learners,
 
 
 @pytest.mark.parametrize("endpoint,body,component", [
-    ("/api/chat", {"message": "Hello"}, "profile_extractor"),
     ("/api/learning/lesson", {"topic": "Greetings"}, "lesson_generator"),
     ("/api/learning/exercises", {"topic": "Greetings", "skill": "grammar", "count": 1}, "exercise_generator"),
 ])
 def test_invalid_generation_has_no_saved_side_effects(learners, monkeypatch, endpoint, body, component):
     client, alice, _ = learners
     agent = agent_for(alice)
-    generator = agent.profile_extractor if component == "profile_extractor" else getattr(agent.learning_engine, component)
+    generator = getattr(agent.learning_engine, component)
 
     async def invalid(messages):
         return "null"

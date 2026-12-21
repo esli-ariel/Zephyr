@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     openrouter_model: str = ""
     # Modèles de secours séparés par des virgules (ex. openrouter/free), essayés si le modèle principal échoue.
     openrouter_fallback_models: str = ""
+    # Requêtes vers les routes IA par compte et par tranche de 15 minutes (0 : sans limite).
+    llm_rate_limit: int = 120
 
     # Frontend
     frontend_url: str = "http://localhost:4000"
