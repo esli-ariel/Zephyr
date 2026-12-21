@@ -32,6 +32,7 @@ Toutes ces routes gardent authentification, propriété du profil, `X-Learner-ID
 
 | Route | Fonction |
 |---|---|
+| GET `/api/learning/plan` | Aperçu sans remplacer le plan actif |
 | POST `/api/learning/plan/generate` | Plan personnalisé ; limit et available_minutes |
 | POST `/api/learning/plan/next` | Préparer/reprendre la première activité inachevée |
 | GET `/api/learning/plan/items/{id}/activity` | Lire sans nouvelle génération |

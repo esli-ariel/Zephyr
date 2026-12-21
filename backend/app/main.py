@@ -669,8 +669,8 @@ async def get_learning_plan(
     available_minutes: int | None = None,
 ):
     """
-    Retourne un plan d'apprentissage
-    personnalisé.
+    Retourne un aperçu du plan personnalisé, sans
+    remplacer le plan actif (voir POST /plan/generate).
     """
 
     if limit < 1:
@@ -698,12 +698,12 @@ async def get_learning_plan(
         )
 
     try:
-        ensure_plan_replaceable(agent.learning_engine)
         plan = (
             agent.learning_engine
             .get_learning_plan(
                 limit=limit,
                 available_minutes=available_minutes,
+                activate=False,
             )
         )
 
@@ -722,45 +722,6 @@ async def get_current_learning_plan(agent: Agent):
         raise HTTPException(status_code=404, detail="Aucun plan d'apprentissage actif.")
     return plan.to_dict()
 
-
-class CompleteLearningItemRequest(BaseModel):
-    score: float = Field(
-        ...,
-        ge=0,
-        le=100,
-        description="Score compris entre 0 et 100.",
-    )
-
-
-@app.post("/api/learning/plan/items/{item_id}/complete")
-async def complete_learning_plan_item(
-    agent: Agent,
-    item_id: str,
-    request: CompleteLearningItemRequest,
-):
-    """
-    Marque une activité du plan comme terminée.
-    """
-
-    try:
-        item = (
-            agent.learning_engine
-            .complete_learning_plan_item(
-                item_id=item_id,
-                score=request.score,
-            )
-        )
-
-        return {
-            "status": "completed",
-            "item": item,
-        }
-
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=404,
-            detail=str(exc),
-        )
 
 class ExerciseAnswerRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=5000)

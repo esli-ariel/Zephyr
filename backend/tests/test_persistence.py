@@ -80,9 +80,10 @@ def test_state_survives_application_restart(boot, monkeypatch):
         assert client.post("/api/learning/exercises", json={
             "topic": "Present Simple", "skill": "grammar",
         }).status_code == 200
-        plan = client.get("/api/learning/plan").json()
+        plan = client.post("/api/learning/plan/generate", json={}).json()
         item_id = plan["items"][0]["id"]
-        assert client.post(f"/api/learning/plan/items/{item_id}/complete", json={"score": 80}).status_code == 200
+        assert client.post("/api/learning/plan/next", json={}).status_code == 200
+        assert client.post(f"/api/learning/plan/items/{item_id}/read", json={"correct": True}).status_code == 200
         assert client.post("/api/assessment/start").status_code == 200
         assert client.post("/api/assessment/answer", json={"answer": "small"}).status_code == 200
         saved = capture_state(agent, assessment)

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app import main
+from app.learning.lesson import Lesson
 from app.agent.zephyr import ZephyrAgent
 from app.learning.adaptive_assessment import AdaptiveAssessment
 from app.learning.exercise import Exercise
@@ -89,10 +90,15 @@ def test_two_learners_are_isolated_and_restored(database, monkeypatch):
             "topic": "Present Simple", "skill": "grammar",
         }).status_code == 200
         assert client.post("/api/learning/exercises/alice-exercise/answer", headers=bob, json={"answer": "am"}).status_code == 404
-        plan = client.get("/api/learning/plan", headers=alice).json()
+        async def lesson(*args, **kwargs):
+            return Lesson(id="alice-lesson", title="Rule", language="anglais", level="A1", topic="Rule")
+
+        monkeypatch.setattr(agent.learning_engine.lesson_generator, "generate", lesson)
+        plan = client.post("/api/learning/plan/generate", headers=alice, json={}).json()
         item_id = plan["items"][0]["id"]
-        assert client.post(f"/api/learning/plan/items/{item_id}/complete", headers=alice, json={"score": 90}).status_code == 200
-        assert client.post(f"/api/learning/plan/items/{item_id}/complete", headers=bob, json={"score": 0}).status_code == 404
+        assert client.post("/api/learning/plan/next", headers=alice, json={}).status_code == 200
+        assert client.post(f"/api/learning/plan/items/{item_id}/read", headers=bob, json={"correct": True}).status_code == 404
+        assert client.post(f"/api/learning/plan/items/{item_id}/read", headers=alice, json={"correct": True}).status_code == 200
         assert capture_state(bob_session.agent, bob_session.assessment) == bob_before
         for headers in (alice, bob):
             session = main.app.state.learners.get(headers["X-Learner-ID"])

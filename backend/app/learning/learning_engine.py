@@ -478,6 +478,7 @@ class LearningEngine:
         self,
         limit: int = 5,
         available_minutes: int | None = None,
+        activate: bool = True,
     ) -> dict:
         """
         Génère un plan d'apprentissage personnalisé
@@ -491,26 +492,6 @@ class LearningEngine:
 
         for item in plan.items:
             item.metadata["language"] = self.get_learning_context().get("target_language")
-        self.current_learning_plan = plan
+        if activate:
+            self.current_learning_plan = plan
         return plan.to_dict()
-
-    def complete_learning_plan_item(
-        self,
-        item_id: str,
-        score: float,
-    ) -> dict:
-        if self.current_learning_plan is None:
-            raise ValueError(
-                "Aucun plan d'apprentissage actif."
-            )
-
-        existing = next((i for i in self.current_learning_plan.items if i.id == item_id), None)
-        if existing and existing.metadata.get("execution"):
-            raise ValueError("Cette activité se termine via son parcours, après lecture ou correction.")
-        item = self.current_learning_plan.complete_item(
-            item_id=item_id,
-            score=score,
-        )
-
-        return item.to_dict()
-
