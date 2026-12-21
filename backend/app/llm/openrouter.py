@@ -1,6 +1,10 @@
+import logging
+
 import httpx
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class OpenRouterClient:
@@ -9,12 +13,14 @@ class OpenRouterClient:
     def __init__(self):
         self.api_key = settings.openrouter_api_key
         self.model = settings.openrouter_model
+        # Modèles de secours (gratuits ou non), essayés dans l'ordre si le principal échoue.
+        self.fallback_models = [m.strip() for m in settings.openrouter_fallback_models.split(",") if m.strip() and m.strip() != self.model]
 
     async def chat(self, messages: list[dict]) -> str:
 
         if not self.api_key:
             raise ValueError(
-                "OPENROUTER_API_KEY n'est pas configurée."
+                "Zéphyr ne peut pas répondre pour le moment : la clé OPENROUTER_API_KEY n'est pas configurée dans backend/.env."
             )
 
         if not self.model:
@@ -29,8 +35,19 @@ class OpenRouterClient:
             "X-Title": "Zephyr",
         }
 
+        errors = []
+        for model in [self.model, *self.fallback_models]:
+            try:
+                return await self._call(model, headers, messages)
+            except RuntimeError as exc:
+                errors.append(exc)
+                if model != [self.model, *self.fallback_models][-1]:
+                    logger.warning("Modèle %s indisponible (%s) : essai du modèle de secours.", model, exc)
+        raise errors[-1]
+
+    async def _call(self, model: str, headers: dict, messages: list[dict]) -> str:
         payload = {
-            "model": self.model,
+            "model": model,
             "messages": messages,
         }
 

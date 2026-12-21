@@ -377,3 +377,17 @@ L’utilisateur abandonne les matières et valide une direction holographique. S
 ## ADR-025 — Validation automatique de dictée après cinq secondes de silence
 
 Compter le délai depuis le dernier résultat ou la fin de parole, indépendamment d’une fin anticipée de SpeechRecognition. Attendre un texte confirmé sans erreur avant tout envoi, même après l’échéance ; ne pas additionner deux délais de cinq secondes. Un contrôleur séparé, horloge injectable et callbacks invalidables, pilote compte à rebours et envoi unique. Reprise vocale réinitialise le délai ; édition, annulation et suspension le retirent. Vérifier encore l’état de l’interface, le brouillon et la session à l’échéance. Exposer le choix de langue dans le chat et garder les préférences existantes ; aucune détection bilingue prétendue. La correction des exercices reste explicite.
+
+
+## ADR-026 — Plusieurs workers : verrou fichier et état rechargé sous verrou
+
+Conserver SQLite et l’isolation par apprenant. Avec `MULTI_PROCESS=true`, chaque requête prend un `flock` non bloquant (attente asynchrone, 30 s max) sur un fichier par apprenant, puis recharge le dernier état depuis la base avant de le modifier ; le verrou disparaît avec le descripteur si le worker plante. Écarté : verrous SQLite longs (bloqueraient les autres apprenants), Redis ou service de verrous (dépendance nouvelle). Coût : une lecture JSON par requête, d’où l’option désactivée par défaut. Limites : POSIX, disque partagé local.
+
+## ADR-027 — E-mails de compte facultatifs, jetons dans le fragment
+
+Activer les e-mails par configuration seulement, sans casser l’installation locale ni les comptes existants (non confirmés mais utilisables, sauf si la confirmation est rendue obligatoire). Jetons de 256 bits hachés, un seul actif par type, durées 24 h / 1 h. Lien dans le fragment d’URL pour éviter journaux et `Referer`. `smtplib` standard plutôt qu’un service tiers. Réponses uniformes pour ne pas révéler l’existence d’un compte ; un 403 « adresse non confirmée » n’apparaît qu’après un mot de passe correct. La réinitialisation révoque les sessions et ne se connecte pas automatiquement.
+
+## ADR-028 — Anciens comptes protégés et inscription sans fuite d'adresses
+
+Les comptes qui existaient avant la confirmation d'adresse reçoivent `legacy_account=1` à la migration : ils ne sont jamais bloqués quand `EMAIL_VERIFICATION_REQUIRED=true` (ils restent « non confirmés » et peuvent confirmer plus tard). Les comptes créés ensuite suivent la règle normale. Quand la confirmation est obligatoire, inscrire une adresse déjà connue renvoie exactement la même réponse 202 qu'une nouvelle inscription et envoie au propriétaire un e-mail « vous avez déjà un compte » sans jeton : seule sa boîte mail l'apprend. Quand l'inscription ouvre une session immédiatement (confirmation facultative), l'API garde `409`, car ne pas connecter l'utilisateur sans explication serait pire ; le risque est limité par la limitation de débit (10 inscriptions par IP et 5 par adresse sur 15 minutes). Alternative écartée : un 202 uniforme partout, qui supprimerait la connexion immédiate.
+

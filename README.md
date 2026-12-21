@@ -1,11 +1,19 @@
 # 🌪️ Zéphyr
 
+## Version 0.9.1 — comptes, modèle de secours et CI — 19 novembre 2026
+
+Les anciens comptes ne sont plus bloqués par la confirmation d'adresse obligatoire, et une inscription ne révèle plus si une adresse existe (ADR-028). Un **modèle de secours** (`OPENROUTER_FALLBACK_MODELS`, par défaut `openrouter/free` dans `.env.example`) prend le relais si le modèle principal est indisponible ou limité. Un format IA invalide est retenté une fois. La CI vérifie la syntaxe de l'interface, les tests Python et Node, les fichiers référencés par `index.html` et la cohérence de la version.
+
+## Version 0.9.0 — globe, mascotte et confort quotidien — 19 novembre 2026
+
+Le nuage devient un **globe de points relié en réseau** (impulsions lumineuses, neurones qui s'allument en réflexion, anneaux sonores en réponse) et l'avatar est remplacé par la **mascotte « bonhomme de mots »**, avec le chapeau et les lettres de la langue apprise. Nouveau logo, système de design (`theme.css`, police Inter locale), navigation mobile, onboarding, série de jours locale, sous-titres, sons et réduction des animations. Accessibilité : texte minimum 12 px, contrastes AA, titre principal. Les 15 objets en points et le buste sont retirés ; voir [PRESENCE](docs/PRESENCE.md).
+
 ## Version 0.8.9 — présence holographique
 
 Objets sans textures : 15 silhouettes en points lumineux, contours renforcés et rotation douce. Avatar humanoïde redessiné en buste continu avec visage en lignes, maillage et particules ; bouche animée par la voix. Choix Points / Avatar mémorisé, phrases d’accueil conservées et aucune interaction souris/toucher sur les points. [Guide de présence](docs/PRESENCE.md). Validation : 293 Python et 40 Node réussis (2 avertissements existants). Serveur local : `/ui/`, API et OpenAPI annoncent 0.8.9.
 
 
-Assistant d’apprentissage des langues. La version **0.8.9** fournit un
+Assistant d’apprentissage des langues. La version **0.9.0** fournit un
 prototype backend Python/FastAPI : conversation avec OpenRouter, profil apprenant,
 évaluation adaptative CECRL, leçons, exercices, correction, vocabulaire,
 grammaire, recommandations et plans personnalisés.
@@ -23,7 +31,7 @@ cd backend
 python -m uvicorn app.main:app --reload
 ```
 
-Renseigner `OPENROUTER_API_KEY` et `OPENROUTER_MODEL` dans `backend/.env`
+Renseigner `OPENROUTER_API_KEY` et `OPENROUTER_MODEL` dans `backend/.env` (et, au choix, `OPENROUTER_FALLBACK_MODELS=openrouter/free` : modèle gratuit de secours, quotas gratuits limités)
 pour les conversations, la génération et les corrections ouvertes.
 Si une variable `DEBUG` existe déjà dans le terminal, elle doit contenir un
 booléen (`true` ou `false`) : les variables du terminal priment sur `.env`.
@@ -61,7 +69,7 @@ les opérations sont sérialisées par apprenant, dans un seul processus API.
 
 Les anciens profils locaux sont conservés sans attribution automatique. Une commande
 locale permet de les rattacher après inscription. Les comptes sont propres à cette
-installation ; confirmation et réinitialisation par e-mail ne sont pas encore proposées.
+installation ; confirmation d’adresse et réinitialisation par e-mail sont disponibles si un serveur SMTP est configuré (désactivées par défaut).
 Voir [comptes, API et récupération des anciens profils](docs/ACCOUNTS.md).
 
 ## Parcours pédagogique
@@ -138,7 +146,9 @@ Le niveau, la compétence et le nombre d’exercices générés doivent correspo
 Une réponse IA invalide ou une panne du fournisseur renvoie `502`. La requête
 n’enregistre alors ni contenu partiel ni progrès ; une évaluation indisponible
 ne devient plus une note de zéro. Une nouvelle soumission peut être tentée.
-L’extraction d’un profil invalide interrompt également le chat sans modifier l’état.
+Si l’extraction du profil échoue, le chat répond quand même et le profil reste inchangé.
+Avec les comptes activés, les routes IA sont limitées à 120 requêtes par compte et par
+tranche de 15 minutes (`LLM_RATE_LIMIT`, `0` pour désactiver) ; au-delà, l’API renvoie `429`.
 Les erreurs exposées ne recopient pas les réponses brutes du fournisseur.
 
 Le niveau envoyé à `PUT /api/learner/profile` doit être A1, A2, B1, B2, C1 ou C2.
@@ -195,10 +205,14 @@ nécessite la V0.7.1 ou une version ultérieure.
 
 ## Limites actuelles
 
-Le prototype gère plusieurs apprenants dans **un seul processus API**
-(`--workers 1`, valeur par défaut). Ses sessions et verrous restent en mémoire :
-plusieurs processus pourraient écraser leurs sauvegardes respectives pour un même
-apprenant. Il dispose maintenant de comptes locaux et de contrôles de propriété des profils. Une première interface de conversation est disponible sur `/ui/`.
+Par défaut, le prototype gère plusieurs apprenants dans **un seul processus API**
+(`--workers 1`). Pour lancer plusieurs workers (`uvicorn --workers N`), définir
+`MULTI_PROCESS=true` (persistance obligatoire, macOS/Linux) : chaque requête prend un verrou
+fichier par apprenant (`backend/data/locks/`, libéré même si un worker plante) et repart de
+l’état SQLite à jour, sans écraser les écritures des autres workers. Une requête qui attend
+plus de 30 s répond `503`. Les sessions restent en base ; les verrous de mot de passe et la
+limitation des tentatives s’appliquent par processus et via SQLite. Les workers doivent
+partager le même disque (pas de réseau de fichiers) ; sinon un seul processus. Il dispose maintenant de comptes locaux et de contrôles de propriété des profils. Une première interface de conversation est disponible sur `/ui/`.
 Les corrections enrichissent les difficultés du profil et la maîtrise des notions
 explicitement liées. La qualité pédagogique du contenu généré n’a pas été validée
 par des appels réels pendant les tests de cette version.
@@ -290,7 +304,7 @@ navigateur. La boucle avec une voix réelle reste à essayer avec l’utilisateu
 Validation de cette version : **274 tests Python et 7 tests Node réussis**, deux
 avertissements Python connus. L’authentification, l’isolement des comptes et le
 contrôleur de boucle vocale sont testés. Aucun compte personnel n’est créé par l’agent.
-La récupération par e-mail reste à réaliser. Les écrans plan/exercices et les révisions sont désormais disponibles (voir la mise à jour ci-dessous).
+La récupération par e-mail est disponible depuis le 17 novembre (SMTP à configurer). Les écrans plan/exercices et les révisions sont désormais disponibles (voir la mise à jour ci-dessous).
 
 L’écran de compte propose maintenant une présentation en deux panneaux sur
 ordinateur, un formulaire compact sur mobile et des onglets Connexion/Inscription.

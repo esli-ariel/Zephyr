@@ -1,8 +1,20 @@
-name: Backend tests
-on: [push, pull_request]
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  tests:
+  backend:
+    name: Backend (Python)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -14,27 +26,28 @@ jobs:
       - run: python -m pytest -q
 
   frontend:
+    name: Interface (Node)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check frontend/profile-page.js
-      - run: node --check frontend/presence-ui.js
-      - run: node --check frontend/presence-3d.mjs
-      - run: node --check frontend/humanoid.mjs
-      - run: node --check frontend/app.js
-      - run: node --check frontend/oral-answer.js
-      - run: node --check frontend/journey-ui.js
-      - run: node --check frontend/camera-controller.js
-      - run: node --check frontend/companion-ui.js
-      - run: node --check frontend/learning-ui.js
-      - run: node --check frontend/account-ui.js
-      - run: node --check frontend/voice-loop.js
-      - run: node --check frontend/voice-tools.js
-      - run: node --check frontend/dictation-approval.js
-      - run: node --check frontend/voice-engine.js
-      - run: node --check frontend/voice-settings.js
-      - run: node --check frontend/visual-vocabulary.js
+      - name: Syntaxe de chaque script de l'interface
+        run: |
+          for file in frontend/*.js frontend/*.mjs; do
+            node --check "$file"
+          done
       - run: node --test frontend/tests/*.test.cjs
+
+  release:
+    name: Cohérence (fichiers et version)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/check_release.py

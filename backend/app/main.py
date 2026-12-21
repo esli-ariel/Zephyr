@@ -1,7 +1,7 @@
 import logging
 import asyncio
 from pathlib import Path
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -17,7 +17,9 @@ from app.config import settings
 from app.agent.zephyr import ZephyrAgent
 from app.learning.adaptive_assessment import AdaptiveAssessment
 from app.persistence import StateStore, capture_state, restore_state
+from app.process_lock import LockTimeout, ProcessLocks
 from app.sessions import LearnerSessions, LearnerSession
+from app import mailer
 from app.auth import AuthStore, COOKIE_NAME
 from app.auth_routes import router as auth_router
 from app.learning.llm_schemas import Level, Skill
@@ -25,16 +27,27 @@ from app.learning.daily_session import daily_summary
 from app.learning.plan_execution import ActivityConflict, start_activity, answer_activity, finish_reading, plan_item, public_activity
 
 logger = logging.getLogger(__name__)
+PUBLIC_AUTH_PATHS = {
+    '/api/auth/register', '/api/auth/login', '/api/auth/session', '/api/auth/logout', '/api/auth/options',
+    '/api/auth/verify-email', '/api/auth/resend-verification', '/api/auth/forgot-password', '/api/auth/reset-password',
+}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    mailer.validate_settings()
     if settings.auth_enabled and not settings.persistence_enabled:
         raise RuntimeError('Les comptes nécessitent PERSISTENCE_ENABLED=true.')
     if settings.app_env == 'production' and (not settings.auth_enabled or not settings.auth_cookie_secure):
         raise RuntimeError('La production nécessite authentification et cookies HTTPS sécurisés.')
     store = StateStore(settings.database_path) if settings.persistence_enabled else None
+    if settings.multi_process and store is None:
+        raise RuntimeError('MULTI_PROCESS=true nécessite PERSISTENCE_ENABLED=true.')
     app.state.store = store
+    app.state.process_locks = (
+        ProcessLocks(Path(settings.database_path).expanduser().parent / 'locks')
+        if settings.multi_process else None
+    )
     app.state.learners = LearnerSessions(store)
     app.state.auth = AuthStore(settings.database_path) if settings.auth_enabled else None
     app.state.password_workers = asyncio.Semaphore(2)
@@ -54,7 +67,7 @@ async def documented_request_marker(
 app = FastAPI(
     title=settings.app_name,
     description="API de l'assistant intelligent Zéphyr",
-    version="0.8.9",
+    version="0.9.1",
     lifespan=lifespan,
     dependencies=[Depends(documented_request_marker)],
 )
@@ -80,12 +93,12 @@ async def persist_learning_state(request: Request, call_next):
             expected = f'{request.url.scheme}://{request.url.netloc}'
             if request.headers.get('X-Zephyr-Request') != '1' or (origin and origin != expected):
                 return JSONResponse(status_code=403, content={'detail': 'Requête non autorisée.'})
-        if request.url.path in {'/api/auth/register', '/api/auth/login', '/api/auth/session', '/api/auth/logout'}:
+        if request.url.path in PUBLIC_AUTH_PATHS:
             response = await call_next(request)
             response.headers['Cache-Control'] = 'no-store'
             return response
         try:
-            account = request.app.state.auth.authenticate(request.cookies.get(COOKIE_NAME))
+            account = request.app.state.auth.authenticate(request.cookies.get(COOKIE_NAME), settings.email_verification_required)
         except Exception:
             logger.exception('Compte indisponible')
             return JSONResponse(status_code=503, content={'detail': 'Compte indisponible.'})
@@ -120,28 +133,47 @@ async def persist_learning_state(request: Request, call_next):
     request.state.learner_session = session
     # Les requêtes d'un même apprenant sont sérialisées, les autres restent indépendantes.
     async with session.lock:
-        before = capture_state(session.agent, session.assessment)
+        locks = request.app.state.process_locks
         try:
-            response = await call_next(request)
-            if response.status_code >= 400:
-                restore_state(before, session.agent, session.assessment)
-                return response
-            after = capture_state(session.agent, session.assessment)
-            if after != before and registry.store is not None:
-                try:
-                    registry.store.save(after, learner_id)
-                except Exception:
-                    logger.exception("Échec de sauvegarde de l'apprenant")
-                    restore_state(before, session.agent, session.assessment)
-                    return JSONResponse(status_code=503, content={
-                        "detail": "Sauvegarde indisponible. Veuillez réessayer.",
-                    })
-            response.headers["Cache-Control"] = "no-store"
-            response.headers["X-Learner-ID"] = learner_id
-            return response
-        except BaseException:
+            async with (locks.hold(learner_id) if locks else nullcontext()):
+                if locks:
+                    # Un autre worker a pu modifier l'état : repartir de la base.
+                    try:
+                        latest = registry.store.load(learner_id)
+                    except Exception:
+                        logger.exception("Échec de rechargement de l'apprenant")
+                        return JSONResponse(status_code=503, content={"detail": "Données indisponibles."})
+                    if latest is not None:
+                        restore_state(latest, session.agent, session.assessment)
+                return await run_isolated(request, call_next, session, registry, learner_id)
+        except LockTimeout:
+            logger.error("Verrou occupé pour l'apprenant")
+            return JSONResponse(status_code=503, content={"detail": "Apprenant occupé. Veuillez réessayer."})
+
+
+async def run_isolated(request, call_next, session, registry, learner_id):
+    before = capture_state(session.agent, session.assessment)
+    try:
+        response = await call_next(request)
+        if response.status_code >= 400:
             restore_state(before, session.agent, session.assessment)
-            raise
+            return response
+        after = capture_state(session.agent, session.assessment)
+        if after != before and registry.store is not None:
+            try:
+                registry.store.save(after, learner_id)
+            except Exception:
+                logger.exception("Échec de sauvegarde de l'apprenant")
+                restore_state(before, session.agent, session.assessment)
+                return JSONResponse(status_code=503, content={
+                    "detail": "Sauvegarde indisponible. Veuillez réessayer.",
+                })
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Learner-ID"] = learner_id
+        return response
+    except BaseException:
+        restore_state(before, session.agent, session.assessment)
+        raise
 
 
 async def get_agent(
@@ -206,7 +238,20 @@ async def health():
     }
 
 
-@app.post("/api/chat")
+def limit_ai_requests(request: Request):
+    """Borne le coût des routes qui peuvent appeler le modèle, par compte connecté."""
+    if not settings.auth_enabled or settings.llm_rate_limit <= 0:
+        return
+    bucket = 'llm:user:' + request.state.account['user_id']
+    if not request.app.state.auth.throttle([(bucket, settings.llm_rate_limit)]):
+        raise HTTPException(429, 'Trop de demandes à Zéphyr. Réessayez dans quelques minutes.',
+                            headers={'Retry-After': '900'})
+
+
+AI_LIMIT = [Depends(limit_ai_requests)]
+
+
+@app.post("/api/chat", dependencies=AI_LIMIT)
 async def chat(agent: Agent, request: ChatRequest):
 
     if not request.message.strip():
@@ -357,7 +402,7 @@ class AssessmentAnswerRequest(BaseModel):
         max_length=5000,
     )
 
-@app.post("/api/assessment/answer")
+@app.post("/api/assessment/answer", dependencies=AI_LIMIT)
 async def submit_assessment_answer(
     assessment: Assessment,
     request: AssessmentAnswerRequest,
@@ -397,7 +442,7 @@ async def get_assessment_progress(assessment: Assessment):
         assessment.get_progress()
     )
 
-@app.get("/api/assessment/result")
+@app.get("/api/assessment/result", dependencies=AI_LIMIT)
 async def get_assessment_result(agent: Agent, assessment: Assessment):
     """
     Retourne le résultat pédagogique complet
@@ -449,7 +494,7 @@ class LessonRequest(BaseModel):
         max_length=200,
     )
 
-@app.post("/api/learning/lesson")
+@app.post("/api/learning/lesson", dependencies=AI_LIMIT)
 async def generate_lesson(
     agent: Agent,
     request: LessonRequest,
@@ -498,7 +543,7 @@ class ExerciseRequest(BaseModel):
         le=20,
     )
 
-@app.post("/api/learning/exercises")
+@app.post("/api/learning/exercises", dependencies=AI_LIMIT)
 async def generate_exercises(
     agent: Agent,
     request: ExerciseRequest,
@@ -727,7 +772,7 @@ class ExerciseAnswerRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=5000)
 
 
-@app.post("/api/learning/exercises/{exercise_id}/answer")
+@app.post("/api/learning/exercises/{exercise_id}/answer", dependencies=AI_LIMIT)
 async def answer_exercise(agent: Agent, exercise_id: str, request: ExerciseAnswerRequest):
     exercise = next(
         (item for item in agent.learning_engine.get_exercises()
@@ -850,7 +895,7 @@ def activity_error(exc):
     return HTTPException(status_code=code, detail=str(exc) if code != 502 else 'Le service pédagogique est indisponible. Votre progression est conservée.')
 
 
-@app.post('/api/learning/plan/next')
+@app.post('/api/learning/plan/next', dependencies=AI_LIMIT)
 async def next_plan_activity(agent: Agent):
     plan = agent.learning_engine.current_learning_plan
     if plan is None:
@@ -877,7 +922,7 @@ class ActivityAnswerRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=5000, pattern=r'\S')
 
 
-@app.post('/api/learning/plan/items/{item_id}/answer')
+@app.post('/api/learning/plan/items/{item_id}/answer', dependencies=AI_LIMIT)
 async def answer_plan_activity(agent: Agent, item_id: str, request: ActivityAnswerRequest):
     try:
         return await answer_activity(agent, item_id, request.exercise_id, request.answer)
@@ -963,7 +1008,16 @@ async def today_session(agent: Agent, utc_offset_minutes: int = Query(default=0,
 
 
 # Same-origin local interface; / and the existing API contract remain available.
-app.mount("/ui", StaticFiles(
+class RevalidatingStaticFiles(StaticFiles):
+    """Les fichiers de l'interface sont revalidés à chaque chargement : pas de version périmée en cache."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/ui", RevalidatingStaticFiles(
     directory=Path(__file__).resolve().parents[2] / "frontend",
     html=True,
 ), name="interface")

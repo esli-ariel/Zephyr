@@ -1,5 +1,40 @@
 # 📋 Changelog — Zéphyr
 
+## [Non publié] — 21/12/2026 — chat et appels IA
+
+- Le chat répond même si l’extraction du profil échoue ; le profil reste alors inchangé.
+- Routes IA limitées par compte : `LLM_RATE_LIMIT` requêtes par 15 minutes (120 par défaut, 0 sans limite).
+- Icône « Mon parcours » corrigée (tracé SVG invalide).
+
+## [0.9.1] — 19/11/2026 — comptes, modèle de secours et CI
+
+- Modèle de secours : `OPENROUTER_FALLBACK_MODELS` (liste séparée par des virgules, ex. `openrouter/free`) essayé si le modèle principal renvoie une erreur, est limité ou vide ; erreur finale sans détail du fournisseur. Vérifié en réel avec un modèle principal inexistant.
+- CI GitHub Actions : tests Python et Node, syntaxe de chaque script de l'interface, `scripts/check_release.py` (fichiers référencés par `index.html`, version de l'API égale à la dernière entrée du CHANGELOG). Corrige la référence à `humanoid.mjs`, supprimé.
+- API et OpenAPI passent en 0.9.1.
+
+### Comptes : anciens comptes protégés et inscription discrète
+
+- Les comptes existants avant la confirmation d'adresse (`legacy_account`) ne sont plus bloqués quand `EMAIL_VERIFICATION_REQUIRED=true` ; ils restent non confirmés et peuvent confirmer plus tard.
+- Confirmation obligatoire : une inscription avec une adresse déjà connue renvoie la même réponse qu'une nouvelle (202) et envoie au propriétaire un e-mail « vous avez déjà un compte » sans jeton. Confirmation facultative : `409` conservé (voir ADR-028).
+- 4 tests Python ajoutés (migration idempotente, comptes récents non protégés, aucune fuite, conflit conservé).
+
+## [0.9.0] — 19/11/2026 — globe, mascotte et confort quotidien
+
+- Globe de points en réseau (WebGL) : impulsions lumineuses, salves de neurones en réflexion, ondes sonores concentriques en réponse, couleur par langue et par état, qualité adaptative sur appareils lents, repli 2D.
+- Mascotte « bonhomme de mots » (SVG) avec chapeau et lettres selon la langue ; remplace le buste humanoïde et les 15 objets.
+- Nouveau logo, `theme.css`, police Inter locale (SIL OFL), disposition bureau conversation à gauche, barre d'onglets mobile, accueil en un geste, onboarding, séance du jour en tête, série de jours locale, sous-titres, sons, vibration, espace pour parler, réduction des animations.
+- Accessibilité : texte ≥ 12 px, contrastes AA, titre principal, cibles ≥ 44 px.
+- Interface servie avec `Cache-Control: no-cache` ; `backend/.env` lu par chemin absolu ; message clair si la clé OpenRouter manque ; journal serveur des réponses IA rejetées.
+- Tests : série de jours, mascotte, présence (Node) ; interface et nouvel essai IA (Python). API et OpenAPI passent en 0.9.0.
+- Nouvel essai unique quand le modèle renvoie un format invalide (leçons, exercices, correction).
+
+## E-mails de compte, multi-workers et dépendances — 17/11/2026
+
+- Confirmation d’adresse (facultative, ou obligatoire avec `EMAIL_VERIFICATION_REQUIRED`) et « Mot de passe oublié » par lien à usage unique ; SMTP configurable, mode `console` pour le développement. Désactivé par défaut (`EMAIL_DELIVERY=off`), comptes existants inchangés.
+- Jetons hachés en base, lien dans le fragment d’URL, réponses identiques que le compte existe ou non, limitation des demandes, sessions révoquées après réinitialisation. Interface : écrans oubli, réinitialisation, confirmation et renvoi.
+- `MULTI_PROCESS=true` : plusieurs workers API sans écrasement des sauvegardes (verrou fichier par apprenant + rechargement SQLite). Vérifié avec 2 workers.
+- Starlette 1.10.0, FastAPI 0.163.1, `httpx2` pour les tests : plus aucun avertissement (B005). 316 Python et 47 Node réussis. Version conservée à 0.8.9.
+
 ## Transcription et validation automatique — 13/11/2026
 
 - Choix de langue directement dans le chat : français, anglais britannique/américain et langues existantes, synchronisé avec les réglages et mémorisé.

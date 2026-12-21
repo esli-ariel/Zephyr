@@ -1,31 +1,24 @@
-# Présence holographique — version 0.8.9
+# Présence de Zéphyr — interface 0.9
 
-Choisir **Points** ou **Avatar humanoïde** sous la scène. Le choix est mémorisé localement (`zephyr.visualMode`), sans données de compte, audio ou caméra. Les phrases d’accueil sont conservées ; elles s’effacent au début d’une conversation.
+Sous la scène principale, **Plus d'options** contient le choix **Points / Mascotte** (mémorisé localement dans `zephyr.visualMode`, sans donnée de compte, d'audio ou de caméra). L'ancien buste holographique et les 15 objets en points ont été retirés.
 
-## Objets en points et contours
+## Globe de points (WebGL, `frontend/presence-3d.mjs`)
 
-15 silhouettes sélectionnées : maison, arbre, tasse, livre, poisson, cœur, pomme, voiture, avion, bateau, fusée, vélo, clé, parapluie et guitare. La banque de 36 géométries reste dans le code pour de futurs affinages, mais les autres ne sont plus tirées au sort.
+2 100 points sur une sphère, plus denses par endroits, avec un halo épars. Environ 900 nœuds de surface sont reliés à leurs voisins (liens cyan, liens ambre pour les nœuds chauds). La couleur suit la langue apprise au repos (anglais bleu, espagnol corail, allemand ambre, italien vert, portugais vert clair, français turquoise) puis l'état : écoute turquoise, réflexion violette, réponse ambre.
 
-Les textures ont été abandonnées. Les objets sont dessinés par 2 100 points lumineux, avec 40 % d’échantillonnage sur les contours et 60 % sur les surfaces. Courbes complémentaires sur sphères/tores, anse de tasse, cordes et rosace de guitare et cadre du vélo renforcent la lecture. Des lignes très fines accompagnent le volume ; rotation lente limitée autour d’une vue lisible. Transition : promenade, formation, objet, dissolution, sur 20 secondes.
+- **Repos** : rotation lente, impulsions lumineuses qui voyagent de nœud en nœud, points repoussés par le pointeur.
+- **Écoute** : le globe se resserre.
+- **Réflexion** : des salves d'activité se propagent de neurone en neurone (parcours en largeur du réseau) ; les nœuds touchés grossissent et blanchissent, les liens s'allument au passage.
+- **Réponse** : la surface ondule en anneaux concentriques avec le volume, et un anneau sonore s'échappe à chaque pic de voix.
+- **Qualité adaptative** : si le temps de calcul d'une image dépasse environ 9 ms (téléphones), le globe réduit les points à 1 300 et rafraîchit les liens une image sur deux.
+- **Sans WebGL** : repli en dessin 2D du même globe (sans liens), voir `app.js`.
 
-Le sac mélangé parcourt les 15 objets avant de recommencer, sans répétition immédiate à la frontière. Nom français et traduction suivent le profil, en six langues hors ligne. Aucun vocabulaire n’est marqué appris automatiquement. Les points restent lumineux et se rassemblent pendant la synthèse.
+## Mascotte « bonhomme de mots » (`frontend/mascot.js`)
 
-**Aucune interaction au pointeur, toucher, clic ou clavier sur les points** : image sans focus ni capture tactile. Le micro reste commandé par ses boutons.
+Une bulle de dialogue en SVG. Elle porte le **chapeau de la langue apprise** (béret, melon, sombrero, chapeau tyrolien, toque, toque de diplômé par défaut) et des **lettres de cette langue** tournent autour d'elle. Elle cligne, suit le pointeur du regard, se penche pour écouter, lève les yeux avec des bulles de pensée en réflexion, ouvre la bouche selon le volume et lance des étincelles en parlant. Mouvements réduits : aucun balancement ni orbite.
 
-## Humanoïde redessiné
+## Confort quotidien (`frontend/shell-ui.js`, `frontend/streak.js`)
 
-Buste original holographique : tête et mâchoire, cou et épaules continus, traits du visage en lignes, maillage fin et 2 500 particules. Yeux plus discrets, clignement, respiration, inclinaison et ouverture de bouche pendant la parole. Aucun suivi du visage ou de la souris. L’avatar reste stylisé : la synthèse native ne fournit pas de PCM, donc la bouche suit une enveloppe sans synchronisation phonétique.
+Menu **Plus d'options** (vocal continu, réglages, caméra, essai de la voix, apparence, Sons, Sous-titres, Réduire les animations), invitation changeante sous le titre, séance du jour en tête, barre d'espace pour parler, vibration courte, bips discrets, sous-titres de la réponse parlée, série de jours calculée localement (`zephyr.days`, jamais envoyée), onboarding en trois choix à la première visite (`zephyr.onboarded`). Barre d'onglets en bas sur téléphone.
 
-Le choix de l’avatar n’active pas la caméra. Le bouton **Caméra** conserve l’aperçu local volontaire, sans image envoyée ou enregistrée. Guide [COMPANION](COMPANION.md).
-
-## Moteur et replis
-
-Three.js 0.187.0 et MeshSurfaceSampler, paquet officiel MIT conservé dans `frontend/vendor/three/`, sans CDN, modèle distant ni installation npm à l’usage. Cache limité à quatre géométries, ressources libérées à la sortie, résolution plafonnée et rendu suspendu quand la vue est masquée. Le générateur de textures a été supprimé.
-
-WebGL 2 pour les points/contours et le buste 3D. Sans ce moteur ou lors d’une perte de contexte : repli sur les objets en points Canvas 2D et un humanoïde SVG assorti. Ces replis ne possèdent pas tous les contours et volumes de la version WebGL. Mouvement réduit : rotation, déplacements, clignement et cycle suspendus ; réponse visuelle vocale atténuée. Thèmes jour/nuit conservés.
-
-Références : [WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer), [MeshSurfaceSampler](https://github.com/mrdoob/three.js/blob/dev/docs/pages/MeshSurfaceSampler.html.md).
-
-## Validation de la version
-
-293 tests Python et 40 tests Node réussis, 2 avertissements de dépendances existants. Contrôles du mélange, des volumes/échantillons, du buste sans textures, de sa réaction vocale, du repos réduit et de la libération des ressources. Syntaxe et diff contrôlés. Navigateur : livre en contours et buste WebGL observés, voix en état speaking puis retour au repos, choix persistant, thèmes jour/nuit, 319/1280 px sans débordement, caméra inactive et aucune erreur console observée. Version API et OpenAPI : 0.8.9, serveur local relancé sur 8001. Le repli sur appareil sans WebGL, voix et caméra matérielles restent à valider avec l’utilisateur.
+Aucun son, caméra ou donnée n'est envoyé hors de l'appareil par ces fonctions.
