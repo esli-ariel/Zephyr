@@ -145,7 +145,9 @@ Le niveau, la compétence et le nombre d’exercices générés doivent correspo
 Une réponse IA invalide ou une panne du fournisseur renvoie `502`. La requête
 n’enregistre alors ni contenu partiel ni progrès ; une évaluation indisponible
 ne devient plus une note de zéro. Une nouvelle soumission peut être tentée.
-L’extraction d’un profil invalide interrompt également le chat sans modifier l’état.
+Si l’extraction du profil échoue, le chat répond quand même et le profil reste inchangé.
+Avec les comptes activés, les routes IA sont limitées à 120 requêtes par compte et par
+tranche de 15 minutes (`LLM_RATE_LIMIT`, `0` pour désactiver) ; au-delà, l’API renvoie `429`.
 Les erreurs exposées ne recopient pas les réponses brutes du fournisseur.
 
 Le niveau envoyé à `PUT /api/learner/profile` doit être A1, A2, B1, B2, C1 ou C2.

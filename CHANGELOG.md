@@ -1,5 +1,11 @@
 # 📋 Changelog — Zéphyr
 
+## [Non publié] — 21/12/2026 — chat et appels IA
+
+- Le chat répond même si l’extraction du profil échoue ; le profil reste alors inchangé.
+- Routes IA limitées par compte : `LLM_RATE_LIMIT` requêtes par 15 minutes (120 par défaut, 0 sans limite).
+- Icône « Mon parcours » corrigée (tracé SVG invalide).
+
 ## [0.9.1] — 19/11/2026 — comptes, modèle de secours et CI
 
 - Modèle de secours : `OPENROUTER_FALLBACK_MODELS` (liste séparée par des virgules, ex. `openrouter/free`) essayé si le modèle principal renvoie une erreur, est limité ou vide ; erreur finale sans détail du fournisseur. Vérifié en réel avec un modèle principal inexistant.

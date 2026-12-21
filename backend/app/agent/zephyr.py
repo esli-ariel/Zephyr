@@ -1,9 +1,14 @@
+import logging
+
 from app.agent.context import ContextBuilder
 from app.llm.openrouter import OpenRouterClient
 from app.memory.memory_manager import MemoryManager
 from app.learning.learner_manager import LearnerProfileManager
 from app.learning.profile_extractor import ProfileExtractor
 from app.learning.learning_engine import LearningEngine
+
+
+logger = logging.getLogger(__name__)
 
 
 class ZephyrAgent:
@@ -35,11 +40,11 @@ class ZephyrAgent:
         à jour le profil de l'apprenant.
         """
 
-        extracted_profile = await self.profile_extractor.extract(
-            message
-        )
-
-        self._update_profile(extracted_profile)
+        # La mise à jour du profil est accessoire : son échec ne bloque pas la conversation.
+        try:
+            self._update_profile(await self.profile_extractor.extract(message))
+        except RuntimeError as exc:
+            logger.warning("Profil non mis à jour : %s", exc)
 
         self.memory.add_user_message(message)
 

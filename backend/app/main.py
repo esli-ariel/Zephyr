@@ -238,7 +238,20 @@ async def health():
     }
 
 
-@app.post("/api/chat")
+def limit_ai_requests(request: Request):
+    """Borne le coût des routes qui peuvent appeler le modèle, par compte connecté."""
+    if not settings.auth_enabled or settings.llm_rate_limit <= 0:
+        return
+    bucket = 'llm:user:' + request.state.account['user_id']
+    if not request.app.state.auth.throttle([(bucket, settings.llm_rate_limit)]):
+        raise HTTPException(429, 'Trop de demandes à Zéphyr. Réessayez dans quelques minutes.',
+                            headers={'Retry-After': '900'})
+
+
+AI_LIMIT = [Depends(limit_ai_requests)]
+
+
+@app.post("/api/chat", dependencies=AI_LIMIT)
 async def chat(agent: Agent, request: ChatRequest):
 
     if not request.message.strip():
@@ -389,7 +402,7 @@ class AssessmentAnswerRequest(BaseModel):
         max_length=5000,
     )
 
-@app.post("/api/assessment/answer")
+@app.post("/api/assessment/answer", dependencies=AI_LIMIT)
 async def submit_assessment_answer(
     assessment: Assessment,
     request: AssessmentAnswerRequest,
@@ -429,7 +442,7 @@ async def get_assessment_progress(assessment: Assessment):
         assessment.get_progress()
     )
 
-@app.get("/api/assessment/result")
+@app.get("/api/assessment/result", dependencies=AI_LIMIT)
 async def get_assessment_result(agent: Agent, assessment: Assessment):
     """
     Retourne le résultat pédagogique complet
@@ -481,7 +494,7 @@ class LessonRequest(BaseModel):
         max_length=200,
     )
 
-@app.post("/api/learning/lesson")
+@app.post("/api/learning/lesson", dependencies=AI_LIMIT)
 async def generate_lesson(
     agent: Agent,
     request: LessonRequest,
@@ -530,7 +543,7 @@ class ExerciseRequest(BaseModel):
         le=20,
     )
 
-@app.post("/api/learning/exercises")
+@app.post("/api/learning/exercises", dependencies=AI_LIMIT)
 async def generate_exercises(
     agent: Agent,
     request: ExerciseRequest,
@@ -798,7 +811,7 @@ class ExerciseAnswerRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=5000)
 
 
-@app.post("/api/learning/exercises/{exercise_id}/answer")
+@app.post("/api/learning/exercises/{exercise_id}/answer", dependencies=AI_LIMIT)
 async def answer_exercise(agent: Agent, exercise_id: str, request: ExerciseAnswerRequest):
     exercise = next(
         (item for item in agent.learning_engine.get_exercises()
@@ -921,7 +934,7 @@ def activity_error(exc):
     return HTTPException(status_code=code, detail=str(exc) if code != 502 else 'Le service pédagogique est indisponible. Votre progression est conservée.')
 
 
-@app.post('/api/learning/plan/next')
+@app.post('/api/learning/plan/next', dependencies=AI_LIMIT)
 async def next_plan_activity(agent: Agent):
     plan = agent.learning_engine.current_learning_plan
     if plan is None:
@@ -948,7 +961,7 @@ class ActivityAnswerRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=5000, pattern=r'\S')
 
 
-@app.post('/api/learning/plan/items/{item_id}/answer')
+@app.post('/api/learning/plan/items/{item_id}/answer', dependencies=AI_LIMIT)
 async def answer_plan_activity(agent: Agent, item_id: str, request: ActivityAnswerRequest):
     try:
         return await answer_activity(agent, item_id, request.exercise_id, request.answer)
