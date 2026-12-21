@@ -507,3 +507,14 @@ Le plan ne gère pas encore :
 - Adaptation dynamique du plan.
 - Historique des plans.
 - Préparation de la répétition espacée.
+
+## Non publié
+
+### Modifié
+
+- `GET /api/learning/plan` donne un aperçu sans remplacer le plan actif.
+
+### Supprimé
+
+- `POST /api/learning/plan/items/{item_id}/complete`, qui acceptait un score
+  choisi par le client. Utiliser `.../read` ou `.../answer`.

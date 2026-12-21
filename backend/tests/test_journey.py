@@ -232,3 +232,21 @@ def test_new_routes_keep_authentication_required(tmp_path, monkeypatch):
         for path in ['plan/next','plan/generate','reviews/reveal','reviews/grade']:
             assert client.post('/api/learning/'+path,json={}).status_code == 401
         assert client.get('/api/learning/reviews/due').status_code == 401
+
+
+def test_plan_preview_keeps_active_plan_and_progress(journey):
+    client, _, _ = journey
+    post(client, 'plan/generate')
+    item_id = post(client, 'plan/next')['item']['id']
+    post(client, 'plan/items/' + item_id + '/read')
+    active = client.get('/api/learning/plan/current').json()
+    assert client.get('/api/learning/plan?limit=2').status_code == 200
+    assert client.get('/api/learning/plan/current').json() == active
+
+
+def test_client_cannot_choose_an_activity_score(journey):
+    client, _, _ = journey
+    item_id = post(client, 'plan/generate')['items'][0]['id']
+    response = client.post('/api/learning/plan/items/' + item_id + '/complete', json={'score': 100})
+    assert response.status_code == 404
+    assert client.get('/api/learning/plan/current').json()['items'][0]['completed'] is False

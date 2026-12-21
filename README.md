@@ -97,9 +97,10 @@ Elles mettent à jour la maîtrise ; les réponses grammaticales actualisent aus
 l’historique du profil. Les recommandations et plans sont recalculés à la lecture.
 Le plan peut être exécuté depuis **Mon parcours → Mon plan** : préparation des activités, correction, enchaînement après validation et reprise persistante. Voir [JOURNEY.md](docs/JOURNEY.md).
 `GET /api/learning/plan/current` permet de retrouver le plan actif, y compris après
-un redémarrage. `POST /api/learning/plan/items/{item_id}/complete` enregistre
-son avancement avec `{"score": 80}`. Un nouvel appel à `/api/learning/plan`
-génère un nouveau plan actif.
+un redémarrage. Le plan actif est créé par `POST /api/learning/plan/generate` ;
+`GET /api/learning/plan` n’en donne qu’un aperçu et ne le remplace pas.
+Une activité se termine par son parcours (`.../read` ou `.../answer`) : le client
+ne choisit pas son score.
 
 ## Exercices liés à une notion
 
